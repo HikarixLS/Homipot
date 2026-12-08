@@ -1,5 +1,6 @@
 import { PencilRuler, Sprout, Sparkles, LayoutGrid, Recycle } from 'lucide-react';
 import { BENEFITS } from '../data/homipotData';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 
 const ICON_MAP = {
   PencilRuler,
@@ -28,10 +29,12 @@ const ACCENT_STYLES = {
 };
 
 export default function BenefitsSection() {
+  const sectionRef = useScrollReveal({ staggerDelay: 85 });
+
   return (
-    <section id="cong-dung" className="bg-[#FAF6F0] py-16 sm:py-20">
+    <section ref={sectionRef} id="cong-dung" className="bg-[#FAF6F0] py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <div data-reveal className="max-w-2xl">
           <span className="inline-block rounded-full bg-[#EBF3E8] px-3.5 py-1 text-xs font-semibold tracking-wider text-[#2D5A27] uppercase">
             Giá trị sử dụng
           </span>
@@ -54,6 +57,7 @@ export default function BenefitsSection() {
             return (
               <article
                 key={item.id}
+                data-reveal
                 className={`group flex flex-col justify-between rounded-2xl border border-[#E5D8C8] bg-white p-6 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${style.cardHover} ${item.span} ${
                   isTopFeatured ? 'sm:p-7' : ''
                 }`}

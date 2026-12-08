@@ -1,11 +1,17 @@
 import { ZoomIn, Images } from 'lucide-react';
 import { PRODUCT_IMAGES, assetUrl } from '../data/homipotData';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 
 export default function GallerySection({ onOpenLightbox }) {
+  const sectionRef = useScrollReveal({ staggerDelay: 70 });
+
   return (
-    <section id="thu-vien" className="bg-[#FAF6F0] py-16 sm:py-20">
+    <section ref={sectionRef} id="thu-vien" className="bg-[#FAF6F0] py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div
+          data-reveal
+          className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+        >
           <div className="max-w-2xl">
             <span className="inline-block rounded-full bg-[#EBF3E8] px-3.5 py-1 text-xs font-semibold tracking-wider text-[#2D5A27] uppercase">
               Thư viện thực tế
@@ -33,6 +39,7 @@ export default function GallerySection({ onOpenLightbox }) {
               <button
                 key={img.id}
                 type="button"
+                data-reveal
                 onClick={() => onOpenLightbox(img)}
                 aria-label={`Xem chi tiết ảnh: ${img.title}`}
                 className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#E5D8C8] bg-white text-left shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#2D5A27]/45 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] ${

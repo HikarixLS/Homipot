@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CARE_RULES } from '../data/homipotData';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 
 const CARE_ICONS = {
   DropletOff: Droplets,
@@ -18,15 +19,18 @@ const CARE_ICONS = {
 };
 
 export default function CareSection() {
+  const sectionRef = useScrollReveal({ staggerDelay: 75 });
+
   return (
     <section
+      ref={sectionRef}
       id="bao-quan"
       className="border-t border-[#E6DACB] bg-[#F3ECE1]/70 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-stretch gap-8 lg:grid-cols-12">
           {/* Left Column: Prominent Lifespan Card */}
-          <div className="lg:col-span-5">
+          <div data-reveal className="lg:col-span-5">
             <div className="flex h-full flex-col justify-between rounded-3xl border border-[#2D5A27]/20 bg-[#2D5A27] p-7 text-white shadow-md sm:p-8">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-[#EBF3E8] uppercase">
@@ -59,7 +63,7 @@ export default function CareSection() {
 
           {/* Right Column: 5 Visual Care Rules */}
           <div className="lg:col-span-7">
-            <div className="mb-6">
+            <div data-reveal className="mb-6">
               <span className="inline-block rounded-full bg-white px-3.5 py-1 text-xs font-semibold tracking-wider text-[#8C5A3C] uppercase ring-1 ring-[#DFD2C1]">
                 Hướng dẫn bảo quản
               </span>
@@ -75,6 +79,7 @@ export default function CareSection() {
                 return (
                   <article
                     key={rule.id}
+                    data-reveal
                     className={`flex items-start gap-4 rounded-2xl border border-[#DFD2C1] bg-white p-5 shadow-xs transition-all duration-200 hover:border-[#2D5A27]/40 hover:shadow-sm ${
                       isLast ? 'sm:col-span-2' : ''
                     }`}

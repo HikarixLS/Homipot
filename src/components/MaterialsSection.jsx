@@ -1,26 +1,67 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { animate } from 'animejs';
 import { Check, CheckCheck, RotateCcw, PackageCheck, ArrowRight } from 'lucide-react';
 import { MATERIALS_CHECKLIST } from '../data/homipotData';
+import { useScrollReveal } from '../hooks/useScrollReveal';
+import { prefersReducedMotion } from '../utils/motion';
 
 export default function MaterialsSection() {
   const [checkedIds, setCheckedIds] = useState([]);
+  const [lastToggled, setLastToggled] = useState(null);
+  const sectionRef = useScrollReveal({ staggerDelay: 60 });
+  const itemRefs = useRef({});
+  const readyBannerRef = useRef(null);
 
   const totalCount = MATERIALS_CHECKLIST.length;
   const readyCount = checkedIds.length;
   const progressPercent = Math.round((readyCount / totalCount) * 100);
   const allReady = readyCount === totalCount;
 
+  // Tactile bounce feedback when user ticks/unticks a material item
+  useEffect(() => {
+    if (!lastToggled || prefersReducedMotion()) return undefined;
+    const cardEl = itemRefs.current[lastToggled];
+    if (!cardEl) return undefined;
+
+    const bounceAnim = animate(cardEl, {
+      scale: [0.975, 1.02, 1],
+      duration: 280,
+      ease: 'outBack',
+    });
+
+    return () => {
+      bounceAnim.revert();
+    };
+  }, [lastToggled, checkedIds]);
+
+  // Smooth reveal when all 9 materials are checked
+  useEffect(() => {
+    if (!allReady || !readyBannerRef.current || prefersReducedMotion()) return undefined;
+    const bannerAnim = animate(readyBannerRef.current, {
+      opacity: [0, 1],
+      translateY: [14, 0],
+      duration: 360,
+      ease: 'outCubic',
+    });
+    return () => {
+      bannerAnim.revert();
+    };
+  }, [allReady]);
+
   const toggleItem = (id) => {
+    setLastToggled(id);
     setCheckedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
   const selectAll = () => {
+    setLastToggled(null);
     setCheckedIds(MATERIALS_CHECKLIST.map((m) => m.id));
   };
 
   const resetAll = () => {
+    setLastToggled(null);
     setCheckedIds([]);
   };
 
@@ -30,10 +71,10 @@ export default function MaterialsSection() {
   };
 
   return (
-    <section id="vat-lieu" className="bg-[#FAF6F0] py-16 sm:py-20">
+    <section ref={sectionRef} id="vat-lieu" className="bg-[#FAF6F0] py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
+          <div data-reveal className="max-w-2xl">
             <span className="inline-block rounded-full bg-[#F5E8DA] px-3.5 py-1 text-xs font-semibold tracking-wider text-[#7A492D] uppercase">
               Chuẩn bị DIY
             </span>
@@ -47,7 +88,10 @@ export default function MaterialsSection() {
           </div>
 
           {/* Interactive Progress Summary Box */}
-          <div className="w-full rounded-2xl border border-[#DFD2C1] bg-white p-4 shadow-xs lg:w-96">
+          <div
+            data-reveal
+            className="w-full rounded-2xl border border-[#DFD2C1] bg-white p-4 shadow-xs lg:w-96"
+          >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#231F1B]">
                 <PackageCheck className="h-5 w-5 text-[#2D5A27]" aria-hidden="true" />
@@ -101,9 +145,13 @@ export default function MaterialsSection() {
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  itemRefs.current[item.id] = el;
+                }}
                 type="button"
                 role="checkbox"
                 aria-checked={isChecked}
+                data-reveal
                 onClick={() => toggleItem(item.id)}
                 className={`group flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] ${
                   isChecked
@@ -144,7 +192,10 @@ export default function MaterialsSection() {
 
         {/* All Ready Banner */}
         {allReady && (
-          <div className="animate-fade-up mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#CFE0C8] bg-[#EBF3E8] p-5 sm:flex-row sm:items-center">
+          <div
+            ref={readyBannerRef}
+            className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#CFE0C8] bg-[#EBF3E8] p-5 sm:flex-row sm:items-center"
+          >
             <div>
               <p className="font-serif text-lg font-bold text-[#2D5A27]">
                 Đầy đủ nguyên vật liệu! Sẵn sàng chế tạo HomiPot

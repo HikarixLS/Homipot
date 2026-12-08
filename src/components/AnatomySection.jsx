@@ -1,11 +1,76 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { animate, stagger } from 'animejs';
 import { Layers, ZoomIn, CheckCircle2 } from 'lucide-react';
 import { ANATOMY_PARTS, PRODUCT_IMAGES, assetUrl } from '../data/homipotData';
+import { useScrollReveal } from '../hooks/useScrollReveal';
+import { prefersReducedMotion } from '../utils/motion';
 
 export default function AnatomySection({ onOpenLightbox }) {
   const [selectedId, setSelectedId] = useState(ANATOMY_PARTS[0].id);
+  const sectionRef = useScrollReveal({ staggerDelay: 90 });
+  const diagramContainerRef = useRef(null);
+  const diagramImgRef = useRef(null);
+  const summaryBarRef = useRef(null);
+  const hasInteractedRef = useRef(false);
 
   const activePart = ANATOMY_PARTS.find((p) => p.id === selectedId) || ANATOMY_PARTS[0];
+
+  // Gentle breathing pulse on all anatomy hotspot pins
+  useEffect(() => {
+    const container = diagramContainerRef.current;
+    if (!container || prefersReducedMotion()) return undefined;
+
+    const pinBadges = Array.from(container.querySelectorAll('[data-hotspot-badge]'));
+    if (pinBadges.length === 0) return undefined;
+
+    const pulseAnim = animate(pinBadges, {
+      scale: [1, 1.1],
+      duration: 1350,
+      delay: stagger(180),
+      ease: 'inOutSine',
+      alternate: true,
+      loop: true,
+    });
+
+    return () => {
+      pulseAnim.revert();
+    };
+  }, []);
+
+  // Smooth transition when switching between the 4 parts
+  useEffect(() => {
+    if (!hasInteractedRef.current) {
+      hasInteractedRef.current = true;
+      return undefined;
+    }
+    if (prefersReducedMotion()) return undefined;
+
+    const anims = [];
+    if (diagramImgRef.current) {
+      anims.push(
+        animate(diagramImgRef.current, {
+          opacity: [0.55, 1],
+          scale: [0.985, 1],
+          duration: 300,
+          ease: 'outCubic',
+        })
+      );
+    }
+    if (summaryBarRef.current) {
+      anims.push(
+        animate(summaryBarRef.current, {
+          opacity: [0.5, 1],
+          translateY: [8, 0],
+          duration: 280,
+          ease: 'outCubic',
+        })
+      );
+    }
+
+    return () => {
+      anims.forEach((a) => a.revert());
+    };
+  }, [selectedId]);
 
   const handleZoomCurrent = () => {
     const matched = PRODUCT_IMAGES.find((img) => img.file === activePart.imageFile);
@@ -20,11 +85,12 @@ export default function AnatomySection({ onOpenLightbox }) {
 
   return (
     <section
+      ref={sectionRef}
       id="cau-tao"
       className="border-y border-[#E6DACB] bg-[#F3ECE1]/65 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <div data-reveal className="max-w-2xl">
           <span className="inline-block rounded-full bg-white px-3.5 py-1 text-xs font-semibold tracking-wider text-[#8C5A3C] uppercase ring-1 ring-[#DFD2C1]">
             Chi tiết cấu tạo
           </span>
@@ -39,11 +105,15 @@ export default function AnatomySection({ onOpenLightbox }) {
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Interactive Visual Diagram with Hotspots */}
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl border border-[#DFD2C1] bg-white p-3.5 shadow-sm sm:p-4">
+          <div data-reveal className="lg:col-span-6">
+            <div
+              ref={diagramContainerRef}
+              className="rounded-3xl border border-[#DFD2C1] bg-white p-3.5 shadow-sm sm:p-4"
+            >
               <div className="relative overflow-hidden rounded-2xl bg-[#FAF6F0]">
                 <div className="aspect-[4/3] w-full overflow-hidden">
                   <img
+                    ref={diagramImgRef}
                     src={assetUrl(activePart.imageFile)}
                     alt={`${activePart.title} trên mô hình HomiPot`}
                     className="h-full w-full object-cover transition-all duration-300"
@@ -75,6 +145,7 @@ export default function AnatomySection({ onOpenLightbox }) {
                         />
                       )}
                       <span
+                        data-hotspot-badge
                         className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold shadow-md transition-colors duration-200 ${
                           isActive
                             ? 'border-white bg-[#2D5A27] text-white'
@@ -100,7 +171,10 @@ export default function AnatomySection({ onOpenLightbox }) {
               </div>
 
               {/* Active Hotspot Summary Bar */}
-              <div className="mt-4 rounded-2xl border border-[#CFE0C8] bg-[#EBF3E8]/70 p-4">
+              <div
+                ref={summaryBarRef}
+                className="mt-4 rounded-2xl border border-[#CFE0C8] bg-[#EBF3E8]/70 p-4"
+              >
                 <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#2D5A27] uppercase">
                   <Layers className="h-4 w-4" aria-hidden="true" />
                   <span>Đang chọn: Bộ phận {activePart.number}</span>
@@ -121,6 +195,7 @@ export default function AnatomySection({ onOpenLightbox }) {
                 <button
                   key={part.id}
                   type="button"
+                  data-reveal
                   onClick={() => setSelectedId(part.id)}
                   aria-pressed={isSelected}
                   className={`w-full cursor-pointer rounded-2xl border p-5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] ${

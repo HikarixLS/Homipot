@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { animate } from 'animejs';
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,16 +9,69 @@ import {
   Hammer,
 } from 'lucide-react';
 import { DIY_STEPS, PRODUCT_IMAGES, assetUrl } from '../data/homipotData';
+import { useScrollReveal } from '../hooks/useScrollReveal';
+import { prefersReducedMotion } from '../utils/motion';
 
 export default function ProcessStepperSection({ onOpenLightbox }) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const sectionRef = useScrollReveal({ staggerDelay: 85 });
+  const stepPanelRef = useRef(null);
+  const stepImgRef = useRef(null);
+  const hasInteractedRef = useRef(false);
+
   const currentStep = DIY_STEPS[currentStepIndex];
 
+  // Smooth directional slide + fade transition when switching steps
+  useEffect(() => {
+    if (!hasInteractedRef.current) {
+      hasInteractedRef.current = true;
+      return undefined;
+    }
+    if (prefersReducedMotion()) return undefined;
+
+    const anims = [];
+    if (stepPanelRef.current) {
+      anims.push(
+        animate(stepPanelRef.current, {
+          opacity: [0.4, 1],
+          translateX: [direction * 18, 0],
+          duration: 320,
+          ease: 'outCubic',
+        })
+      );
+    }
+    if (stepImgRef.current) {
+      anims.push(
+        animate(stepImgRef.current, {
+          opacity: [0.45, 1],
+          scale: [0.975, 1],
+          duration: 340,
+          ease: 'outCubic',
+        })
+      );
+    }
+
+    return () => {
+      anims.forEach((a) => a.revert());
+    };
+  }, [currentStepIndex, direction]);
+
+  const handleSelectStep = (idx) => {
+    if (idx === currentStepIndex) return;
+    setDirection(idx > currentStepIndex ? 1 : -1);
+    setCurrentStepIndex(idx);
+  };
+
   const handlePrev = () => {
+    if (currentStepIndex === 0) return;
+    setDirection(-1);
     setCurrentStepIndex((prev) => Math.max(0, prev - 1));
   };
 
   const handleNext = () => {
+    if (currentStepIndex === DIY_STEPS.length - 1) return;
+    setDirection(1);
     setCurrentStepIndex((prev) => Math.min(DIY_STEPS.length - 1, prev + 1));
   };
 
@@ -34,11 +88,12 @@ export default function ProcessStepperSection({ onOpenLightbox }) {
 
   return (
     <section
+      ref={sectionRef}
       id="quy-trinh"
       className="border-y border-[#E6DACB] bg-[#F3ECE1]/70 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
+        <div data-reveal className="max-w-2xl">
           <span className="inline-block rounded-full bg-white px-3.5 py-1 text-xs font-semibold tracking-wider text-[#2D5A27] uppercase ring-1 ring-[#CFE0C8]">
             Hướng dẫn từng bước
           </span>
@@ -55,6 +110,7 @@ export default function ProcessStepperSection({ onOpenLightbox }) {
         <div
           role="tablist"
           aria-label="Các bước thực hiện HomiPot"
+          data-reveal
           className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
         >
           {DIY_STEPS.map((item, idx) => {
@@ -66,7 +122,7 @@ export default function ProcessStepperSection({ onOpenLightbox }) {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setCurrentStepIndex(idx)}
+                onClick={() => handleSelectStep(idx)}
                 className={`flex cursor-pointer flex-col items-start rounded-2xl border p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] ${
                   isActive
                     ? 'border-[#2D5A27] bg-[#2D5A27] text-white shadow-md'
@@ -98,13 +154,17 @@ export default function ProcessStepperSection({ onOpenLightbox }) {
         </div>
 
         {/* Active Step Content Card */}
-        <div className="mt-6 rounded-3xl border border-[#DFD2C1] bg-white p-5 shadow-sm sm:p-8">
+        <div
+          data-reveal
+          className="mt-6 rounded-3xl border border-[#DFD2C1] bg-white p-5 shadow-sm sm:p-8"
+        >
           <div className="grid items-center gap-8 lg:grid-cols-12">
             {/* Step Visual */}
             <div className="lg:col-span-5">
               <div className="group relative overflow-hidden rounded-2xl border border-[#E6DACB] bg-[#FAF6F0]">
                 <div className="aspect-[4/3] w-full overflow-hidden">
                   <img
+                    ref={stepImgRef}
                     src={assetUrl(currentStep.imageFile)}
                     alt={currentStep.imageAlt}
                     onClick={openStepImage}
@@ -129,7 +189,7 @@ export default function ProcessStepperSection({ onOpenLightbox }) {
 
             {/* Step Explanation & Controls */}
             <div className="flex flex-col justify-between lg:col-span-7">
-              <div>
+              <div ref={stepPanelRef}>
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#F5E8DA] px-3 py-1 text-xs font-bold text-[#7A492D]">
                   <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Công đoạn {currentStep.step} / 6</span>

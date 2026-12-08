@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { animate, stagger } from 'animejs';
 import {
   Leaf,
   Sprout,
@@ -10,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { HERO_SHOWCASE_IDS, PRODUCT_IMAGES, assetUrl } from '../data/homipotData';
+import { prefersReducedMotion } from '../utils/motion';
 
 export default function HeroSection({ onOpenLightbox }) {
   const showcaseItems = HERO_SHOWCASE_IDS.map((id) =>
@@ -18,6 +20,76 @@ export default function HeroSection({ onOpenLightbox }) {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const currentImage = showcaseItems[activeIndex];
+
+  const heroRef = useRef(null);
+  const showcaseFloatRef = useRef(null);
+  const showcaseImgRef = useRef(null);
+  const hasMountedRef = useRef(false);
+
+  // Staggered entrance + gentle floating showcase on mount
+  useEffect(() => {
+    const heroEl = heroRef.current;
+    const floatEl = showcaseFloatRef.current;
+    if (!heroEl || prefersReducedMotion()) return undefined;
+
+    const staggerTargets = Array.from(heroEl.querySelectorAll('[data-hero-stagger]'));
+    const entranceAnim = animate(staggerTargets, {
+      opacity: [0, 1],
+      translateY: [26, 0],
+      duration: 680,
+      delay: stagger(90),
+      ease: 'outCubic',
+      onComplete: () => {
+        staggerTargets.forEach((el) => {
+          el.style.opacity = '';
+          el.style.transform = '';
+        });
+      },
+    });
+
+    let floatAnim = null;
+    if (floatEl) {
+      floatAnim = animate(floatEl, {
+        translateY: [-5, 5],
+        duration: 2800,
+        delay: 650,
+        ease: 'inOutSine',
+        alternate: true,
+        loop: true,
+      });
+    }
+
+    return () => {
+      entranceAnim.revert();
+      if (floatAnim) floatAnim.revert();
+      staggerTargets.forEach((el) => {
+        el.style.opacity = '';
+        el.style.transform = '';
+      });
+      if (floatEl) floatEl.style.transform = '';
+    };
+  }, []);
+
+  // Subtle cross-fade when switching hero product angle
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return undefined;
+    }
+    const imgEl = showcaseImgRef.current;
+    if (!imgEl || prefersReducedMotion()) return undefined;
+
+    const switchAnim = animate(imgEl, {
+      opacity: [0.45, 1],
+      scale: [0.985, 1],
+      duration: 320,
+      ease: 'outCubic',
+    });
+
+    return () => {
+      switchAnim.revert();
+    };
+  }, [activeIndex]);
 
   const handlePrev = () => {
     setActiveIndex((prev) => (prev === 0 ? showcaseItems.length - 1 : prev - 1));
@@ -34,6 +106,7 @@ export default function HeroSection({ onOpenLightbox }) {
 
   return (
     <section
+      ref={heroRef}
       id="gioi-thieu"
       className="paper-texture relative overflow-hidden border-b border-[#E6DACB] pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24"
     >
@@ -50,21 +123,33 @@ export default function HeroSection({ onOpenLightbox }) {
       <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
         {/* Left Copy Column */}
         <div className="lg:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#CFE0C8] bg-[#EBF3E8] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[#2D5A27] sm:text-sm">
+          <div
+            data-hero-stagger
+            className="inline-flex items-center gap-2 rounded-full border border-[#CFE0C8] bg-[#EBF3E8] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[#2D5A27] sm:text-sm"
+          >
             <Leaf className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Sản phẩm tái chế sáng tạo • Thân thiện môi trường</span>
           </div>
 
-          <h1 className="mt-5 font-serif text-3xl leading-[1.2] font-bold tracking-tight text-[#231F1B] sm:text-4xl lg:text-[2.75rem]">
+          <h1
+            data-hero-stagger
+            className="mt-5 font-serif text-3xl leading-[1.2] font-bold tracking-tight text-[#231F1B] sm:text-4xl lg:text-[2.75rem]"
+          >
             HomiPot – Hộp Đựng Đồ Kết Hợp Chậu Cây Mini
           </h1>
 
-          <p className="mt-4 inline-flex items-start gap-2 rounded-2xl border border-[#E5D5C1] bg-white/80 px-4 py-3 font-serif text-lg font-semibold italic text-[#8C5A3C] shadow-xs sm:text-xl">
+          <p
+            data-hero-stagger
+            className="mt-4 inline-flex items-start gap-2 rounded-2xl border border-[#E5D5C1] bg-white/80 px-4 py-3 font-serif text-lg font-semibold italic text-[#8C5A3C] shadow-xs sm:text-xl"
+          >
             <Sparkles className="mt-1 h-5 w-5 shrink-0 text-[#B45309]" aria-hidden="true" />
             <span>“Một góc xanh nhỏ – Một cuộc sống thêm tươi mới.”</span>
           </p>
 
-          <p className="mt-5 text-base leading-relaxed text-[#52483F] sm:text-lg">
+          <p
+            data-hero-stagger
+            className="mt-5 text-base leading-relaxed text-[#52483F] sm:text-lg"
+          >
             HomiPot là sản phẩm sáng tạo đa năng, kết hợp giữa hộp đựng đồ cá nhân và chậu trồng
             cây mini. Thiết kế hình dáng dễ thương, nhỏ gọn, phù hợp đặt trên bàn học, bàn làm
             việc hoặc trong phòng ngủ. Tận dụng bìa carton và đồ dùng tái chế để vừa sắp xếp đồ
@@ -72,7 +157,7 @@ export default function HeroSection({ onOpenLightbox }) {
           </p>
 
           {/* Key Actions */}
-          <div className="mt-7 flex flex-wrap items-center gap-3.5">
+          <div data-hero-stagger className="mt-7 flex flex-wrap items-center gap-3.5">
             <button
               type="button"
               onClick={() => scrollToSection('quy-trinh')}
@@ -92,7 +177,10 @@ export default function HeroSection({ onOpenLightbox }) {
           </div>
 
           {/* Quick Trust / Craft Ethos Strip */}
-          <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#E6DACB] pt-6">
+          <div
+            data-hero-stagger
+            className="mt-8 grid grid-cols-3 gap-3 border-t border-[#E6DACB] pt-6"
+          >
             <div className="rounded-xl bg-white/75 p-3 ring-1 ring-[#E6DACB]">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2D5A27]">
                 <Recycle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -118,11 +206,15 @@ export default function HeroSection({ onOpenLightbox }) {
         </div>
 
         {/* Right Visual Showcase Column */}
-        <div className="lg:col-span-6">
-          <div className="rounded-3xl border border-[#DFD2C1] bg-white p-3.5 shadow-[0_18px_45px_-20px_rgba(72,49,29,0.22)] sm:p-4">
+        <div data-hero-stagger className="lg:col-span-6">
+          <div
+            ref={showcaseFloatRef}
+            className="rounded-3xl border border-[#DFD2C1] bg-white p-3.5 shadow-[0_18px_45px_-20px_rgba(72,49,29,0.22)] will-change-transform sm:p-4"
+          >
             <div className="group relative overflow-hidden rounded-2xl bg-[#F3ECE1]">
               <div className="aspect-[4/3] w-full overflow-hidden">
                 <img
+                  ref={showcaseImgRef}
                   src={assetUrl(currentImage.file)}
                   alt={currentImage.title}
                   onClick={() => onOpenLightbox(currentImage)}

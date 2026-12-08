@@ -1,8 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { animate } from 'animejs';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PRODUCT_IMAGES, assetUrl } from '../data/homipotData';
+import { prefersReducedMotion } from '../utils/motion';
 
 export default function LightboxModal({ activeImage, onSelectImage, onClose }) {
+  const modalCardRef = useRef(null);
+
+  useEffect(() => {
+    if (!activeImage || !modalCardRef.current || prefersReducedMotion()) return undefined;
+    const modalAnim = animate(modalCardRef.current, {
+      opacity: [0, 1],
+      scale: [0.96, 1],
+      duration: 240,
+      ease: 'outCubic',
+    });
+    return () => {
+      modalAnim.revert();
+    };
+  }, [activeImage]);
+
   useEffect(() => {
     if (!activeImage) return undefined;
 
@@ -54,6 +71,7 @@ export default function LightboxModal({ activeImage, onSelectImage, onClose }) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1613]/85 p-4 backdrop-blur-sm sm:p-6"
     >
       <div
+        ref={modalCardRef}
         onClick={(e) => e.stopPropagation()}
         className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#FAF6F0] shadow-2xl"
       >
