@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Menu, Sprout, X, ArrowRight } from 'lucide-react';
-import { NAV_LINKS } from '../data/homipotData';
+import { Menu, Sprout, X, ShoppingBag, ArrowRight, Phone } from 'lucide-react';
+import { NAV_LINKS, STORE_INFO } from '../data/homipotData';
 
-export default function Navbar() {
+export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLinkClick = (id) => {
@@ -14,8 +14,22 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E6DACB] bg-[#FAF6F0]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-[#E6DACB] bg-[#FAF6F0]/92 backdrop-blur-md">
+      {/* Subtle Top Store Announcement Bar */}
+      <div className="border-b border-[#23471E]/20 bg-[#2D5A27] px-4 py-1.5 text-center text-xs font-medium text-[#EBF3E8]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <span>Ưu đãi dưới 500K • Freeship đơn từ 300K • Nhập mã HOMI10 giảm 10%</span>
+          <a
+            href={STORE_INFO.phoneHref}
+            className="inline-flex cursor-pointer items-center gap-1 font-semibold text-white underline decoration-white/40 underline-offset-2 hover:text-[#CFE0C8]"
+          >
+            <Phone className="h-3 w-3" aria-hidden="true" />
+            <span>Hotline: {STORE_INFO.phoneDisplay}</span>
+          </a>
+        </div>
+      </div>
+
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         {/* Brand Logo */}
         <a
           href="#gioi-thieu"
@@ -23,7 +37,7 @@ export default function Navbar() {
             e.preventDefault();
             handleLinkClick('gioi-thieu');
           }}
-          className="group flex cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6F0]"
+          className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-1 py-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2D5A27] text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
             <Sprout className="h-5 w-5" aria-hidden="true" />
@@ -33,13 +47,13 @@ export default function Navbar() {
               HomiPot
             </span>
             <span className="hidden text-[11px] font-medium tracking-wide text-[#52483F] sm:block">
-              Tái chế xanh thủ công
+              Decor & Chậu Cây Để Bàn
             </span>
           </div>
         </a>
 
         {/* Desktop Nav */}
-        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Điều hướng cửa hàng" className="hidden items-center gap-0.5 lg:flex">
           {NAV_LINKS.map((item) => (
             <a
               key={item.id}
@@ -48,26 +62,42 @@ export default function Navbar() {
                 e.preventDefault();
                 handleLinkClick(item.id);
               }}
-              className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-[#52483F] transition-colors duration-200 hover:bg-[#EFE6D8] hover:text-[#231F1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
+              className="cursor-pointer rounded-lg px-2.5 py-2 text-sm font-medium text-[#52483F] transition-colors duration-200 hover:bg-[#EFE6D8] hover:text-[#231F1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        {/* CTA & Mobile Toggle */}
-        <div className="flex items-center gap-2.5">
-          <a
-            href="#quy-trinh"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkClick('quy-trinh');
-            }}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2D5A27] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#23471E] hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6F0]"
+        {/* Cart + Primary CTA + Mobile Menu Toggle */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label={`Mở giỏ hàng, hiện có ${cartCount} sản phẩm`}
+            className="relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#DFD2C1] bg-white px-3 text-sm font-semibold text-[#231F1B] shadow-xs transition-all duration-200 hover:border-[#2D5A27]/50 hover:bg-[#EBF3E8]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
           >
-            <span>Xem cách làm</span>
+            <ShoppingBag className="h-4.5 w-4.5 text-[#2D5A27]" aria-hidden="true" />
+            <span className="hidden sm:inline">Giỏ hàng</span>
+            <span
+              className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                cartCount > 0
+                  ? 'bg-[#B45309] text-white'
+                  : 'bg-[#EFE6D8] text-[#52483F]'
+              }`}
+            >
+              {cartCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onBuyNowClick}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2D5A27] px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#23471E] hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6F0] sm:px-4"
+          >
+            <span>Đặt mua ngay</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </a>
+          </button>
 
           <button
             type="button"
