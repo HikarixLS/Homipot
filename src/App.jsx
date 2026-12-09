@@ -17,17 +17,25 @@ import MobileStickyBar from './components/MobileStickyBar';
 import DealsSection from './components/DealsSection';
 import ContactSection from './components/ContactSection';
 import { APP_TABS, tabFromHash } from './data/navigation';
-import { findPromoCode, PRODUCTS, STORE_INFO } from './data/homipotData';
+import {
+  findPromoCode,
+  normalizePromoCodes,
+  PRODUCTS,
+  STORE_INFO,
+} from './data/homipotData';
 import { readStoredValue, writeStoredValue } from './utils/persistence';
 
 const CART_STORAGE_KEY = 'homipot-cart-v1';
 const ORDER_STORAGE_KEY = 'homipot-orders-v1';
 
 function isValidCartState(value) {
+  const storedPromos = value?.appliedPromos ?? value?.appliedPromo;
   return (
     value &&
     Array.isArray(value.cartItems) &&
-    typeof value.appliedPromo === 'string' &&
+    (typeof storedPromos === 'string' ||
+      (Array.isArray(storedPromos) &&
+        storedPromos.every((code) => typeof code === 'string'))) &&
     value.cartItems.every(
       (item) =>
         item &&
@@ -60,10 +68,12 @@ function createCartLine(product, variant, quantity = 1) {
 
 export default function App() {
   const [initialCartState] = useState(() =>
-    readStoredValue(CART_STORAGE_KEY, { cartItems: [], appliedPromo: '' }, isValidCartState)
+    readStoredValue(CART_STORAGE_KEY, { cartItems: [], appliedPromos: [] }, isValidCartState)
   );
   const [cartItems, setCartItems] = useState(initialCartState.cartItems);
-  const [appliedPromo, setAppliedPromo] = useState(initialCartState.appliedPromo);
+  const [appliedPromos, setAppliedPromos] = useState(() =>
+    normalizePromoCodes(initialCartState.appliedPromos ?? initialCartState.appliedPromo)
+  );
   const [orderHistory, setOrderHistory] = useState(() =>
     readStoredValue(ORDER_STORAGE_KEY, [], isValidOrderHistory)
   );
@@ -89,10 +99,10 @@ export default function App() {
   }, [toastMessage]);
 
   useEffect(() => {
-    if (!writeStoredValue(CART_STORAGE_KEY, { cartItems, appliedPromo })) {
+    if (!writeStoredValue(CART_STORAGE_KEY, { cartItems, appliedPromos })) {
       setToastMessage('Không thể lưu giỏ hàng trên thiết bị này.');
     }
-  }, [cartItems, appliedPromo]);
+  }, [cartItems, appliedPromos]);
 
   useEffect(() => {
     if (!writeStoredValue(ORDER_STORAGE_KEY, orderHistory)) {
@@ -170,7 +180,7 @@ export default function App() {
 
   const handleClearCart = () => {
     setCartItems([]);
-    setAppliedPromo('');
+    setAppliedPromos([]);
   };
 
   const handleBuyNow = (product, variant, quantity = 1) => {
@@ -203,15 +213,32 @@ export default function App() {
 
   const handleSelectPromo = (code) => {
     const promo = findPromoCode(code);
-    if (promo && cartSubtotal < promo.minOrder) {
+    if (!promo) return;
+    if (cartSubtotal < promo.minOrder) {
       setToastMessage(`Mã ${code} áp dụng cho đơn từ ${new Intl.NumberFormat('vi-VN').format(promo.minOrder)}đ.`);
       navigateTab('products');
       return;
     }
-    setAppliedPromo(code);
-    setToastMessage(`Đã chọn mã ${code}.`);
+    setAppliedPromos((previousPromos) =>
+      previousPromos.includes(promo.code) ? previousPromos : [...previousPromos, promo.code]
+    );
+    setToastMessage(`Đã áp dụng mã ${promo.code}.`);
     if (cartItems.length > 0) setIsCartOpen(true);
     else navigateTab('products');
+  };
+
+  const handleApplyPromo = (code) => {
+    const promo = findPromoCode(code);
+    if (!promo) return;
+    setAppliedPromos((previousPromos) =>
+      previousPromos.includes(promo.code) ? previousPromos : [...previousPromos, promo.code]
+    );
+  };
+
+  const handleRemovePromo = (code) => {
+    setAppliedPromos((previousPromos) =>
+      previousPromos.filter((appliedCode) => appliedCode !== code)
+    );
   };
 
   const handleOpenLightboxFromHeroOrAnatomy = (item) => {
@@ -345,8 +372,9 @@ export default function App() {
         onRemoveItem={(key) => setCartItems((items) => items.filter((item) => item.key !== key))}
         onClearCart={handleClearCart}
         onNavigateProducts={() => navigateTab('products')}
-        appliedPromo={appliedPromo}
-        onApplyPromo={setAppliedPromo}
+        appliedPromos={appliedPromos}
+        onApplyPromo={handleApplyPromo}
+        onRemovePromo={handleRemovePromo}
         onProceedToCheckout={handleProceedCartCheckout}
       />
 
@@ -356,8 +384,9 @@ export default function App() {
           setCheckoutState({ isOpen: false, mode: 'cart', directItems: [] })
         }
         items={checkoutState.mode === 'direct' ? checkoutState.directItems : cartItems}
-        appliedPromo={appliedPromo}
-        onApplyPromo={setAppliedPromo}
+        appliedPromos={appliedPromos}
+        onApplyPromo={handleApplyPromo}
+        onRemovePromo={handleRemovePromo}
         onOrderSuccess={handleOrderSuccess}
         orderHistory={orderHistory}
       />

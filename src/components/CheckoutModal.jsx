@@ -17,6 +17,7 @@ import {
   STORE_INFO,
   assetUrl,
   formatVND,
+  normalizePromoCodes,
 } from '../data/homipotData';
 import {
   calculateOrderTotals,
@@ -44,8 +45,9 @@ export default function CheckoutModal({
   isOpen,
   onClose,
   items,
-  appliedPromo,
+  appliedPromos,
   onApplyPromo,
+  onRemovePromo,
   onOrderSuccess,
   orderHistory,
 }) {
@@ -104,9 +106,16 @@ export default function CheckoutModal({
         discount: orderResult.discount,
         shippingFee: orderResult.shippingFee,
         grandTotal: orderResult.total,
-        promo: null,
+        appliedPromos: [],
+        hasFreeShippingPromo: false,
       }
-    : calculateOrderTotals(activeItems, appliedPromo);
+    : calculateOrderTotals(activeItems, appliedPromos);
+  const orderPromoCodes = orderResult
+    ? normalizePromoCodes(orderResult.promoCodes ?? orderResult.promoCode)
+    : [];
+  const discountPromoCodes = totals.appliedPromos
+    .filter((promo) => promo.type !== 'freeship')
+    .map((promo) => promo.code);
   const qrUrl = makeQrUrl(orderCode, totals.grandTotal);
 
   const handleSubmit = (event) => {
@@ -134,7 +143,8 @@ export default function CheckoutModal({
       note: note.trim(),
       paymentMethod,
       items: activeItems.map((item) => ({ ...item })),
-      promoCode: appliedPromo || '',
+      promoCode: appliedPromos.join(', '),
+      promoCodes: appliedPromos,
       subtotal: totals.subtotal,
       discount: totals.discount,
       shippingFee: totals.shippingFee,
@@ -250,8 +260,8 @@ export default function CheckoutModal({
                   </div>
                   <div className="flex justify-between gap-3 text-[#2D5A27]">
                     <span>
-                      {orderResult.promoCode
-                        ? `Giảm giá (${orderResult.promoCode})`
+                      {orderPromoCodes.length > 0
+                        ? `Giảm giá (${orderPromoCodes.join(', ')})`
                         : 'Giảm giá voucher'}
                     </span>
                     <span>{orderResult.discount > 0 ? '-' : ''}{formatVND(orderResult.discount)}</span>
@@ -472,9 +482,10 @@ export default function CheckoutModal({
 
               <div className="mt-4 border-t border-[#F0E7DB] pt-4">
                 <PromoCodeField
-                  appliedPromo={appliedPromo}
+                  appliedPromos={appliedPromos}
                   subtotal={totals.subtotal}
                   onApply={onApplyPromo}
+                  onRemove={onRemovePromo}
                 />
               </div>
 
@@ -483,10 +494,15 @@ export default function CheckoutModal({
                   <span>Tạm tính</span><span>{formatVND(totals.subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-[#2D5A27]">
-                  <span>Giảm giá voucher</span>
+                  <span>
+                    Giảm giá voucher
+                    {discountPromoCodes.length > 0
+                      ? ` (${discountPromoCodes.join(', ')})`
+                      : ''}
+                  </span>
                   <span>{totals.discount > 0 ? '-' : ''}{formatVND(totals.discount)}</span>
                 </div>
-                {totals.promo?.type === 'freeship' && (
+                {totals.hasFreeShippingPromo && (
                   <div className="flex justify-between text-[#2D5A27]">
                     <span>Mã FREESHIP</span><span>Đã áp dụng</span>
                   </div>

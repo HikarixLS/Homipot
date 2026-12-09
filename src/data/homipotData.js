@@ -70,15 +70,37 @@ export const findPromoCode = (code) => {
   return PROMO_CODES.find((item) => item.code === normalized) || null;
 };
 
-export const calculatePromoDiscount = (code, subtotal) => {
-  const promo = findPromoCode(code);
-  if (!promo || subtotal < promo.minOrder || promo.type === 'freeship') return 0;
-  if (promo.type === 'percent') {
-    const discount = Math.round(subtotal * promo.value);
-    return promo.maxDiscount ? Math.min(discount, promo.maxDiscount) : discount;
-  }
-  if (promo.type === 'fixed') return Math.min(subtotal, promo.value);
-  return 0;
+export const normalizePromoCodes = (codes) => {
+  const candidates = Array.isArray(codes) ? codes : [codes];
+  return [
+    ...new Set(
+      candidates
+        .filter((code) => typeof code === 'string')
+        .map((code) => code.trim().toUpperCase())
+        .filter((code) => findPromoCode(code))
+    ),
+  ];
+};
+
+export const calculatePromoDiscount = (codes, subtotal) => {
+  let discountedSubtotal = subtotal;
+
+  normalizePromoCodes(codes).forEach((code) => {
+    const promo = findPromoCode(code);
+    if (!promo || subtotal < promo.minOrder || promo.type === 'freeship') return;
+
+    let promoDiscount = 0;
+    if (promo.type === 'percent') {
+      promoDiscount = Math.round(discountedSubtotal * promo.value);
+      if (promo.maxDiscount) promoDiscount = Math.min(promoDiscount, promo.maxDiscount);
+    } else if (promo.type === 'fixed') {
+      promoDiscount = Math.min(discountedSubtotal, promo.value);
+    }
+
+    discountedSubtotal = Math.max(0, discountedSubtotal - promoDiscount);
+  });
+
+  return subtotal - discountedSubtotal;
 };
 
 export const NAV_LINKS = [

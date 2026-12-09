@@ -2,15 +2,20 @@ import {
   STORE_INFO,
   calculatePromoDiscount,
   findPromoCode,
+  normalizePromoCodes,
 } from '../data/homipotData.js';
 
-export function calculateOrderTotals(items, promoCode) {
+export function calculateOrderTotals(items, promoCodes) {
   const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const promo = findPromoCode(promoCode);
-  const discount = calculatePromoDiscount(promoCode, subtotal);
+  const appliedPromos = normalizePromoCodes(promoCodes).map(findPromoCode);
+  const discount = calculatePromoDiscount(
+    appliedPromos.map((promo) => promo.code),
+    subtotal
+  );
   const discountedSubtotal = Math.max(0, subtotal - discount);
   const qualifiesForFreeship =
-    promo?.type === 'freeship' || discountedSubtotal >= STORE_INFO.freeshipThreshold;
+    appliedPromos.some((promo) => promo.type === 'freeship') ||
+    discountedSubtotal >= STORE_INFO.freeshipThreshold;
   const shippingFee =
     items.length === 0 || qualifiesForFreeship ? 0 : STORE_INFO.standardShippingFee;
 
@@ -19,7 +24,8 @@ export function calculateOrderTotals(items, promoCode) {
     discount,
     shippingFee,
     grandTotal: discountedSubtotal + shippingFee,
-    promo,
+    appliedPromos,
+    hasFreeShippingPromo: appliedPromos.some((promo) => promo.type === 'freeship'),
     qualifiesForFreeship,
   };
 }
@@ -45,6 +51,7 @@ export function createOrderCode(existingOrders = []) {
 }
 
 export function formatOrderForCopy(order) {
+  const promoCodes = normalizePromoCodes(order.promoCodes ?? order.promoCode);
   const itemLines = order.items
     .map(
       (item) =>
@@ -60,6 +67,7 @@ export function formatOrderForCopy(order) {
     `Số điện thoại: ${order.phone}`,
     `Địa chỉ: ${order.address}`,
     order.note ? `Ghi chú: ${order.note}` : '',
+    promoCodes.length ? `Mã giảm giá: ${promoCodes.join(', ')}` : '',
     'Sản phẩm:',
     itemLines,
     `Tạm tính: ${new Intl.NumberFormat('vi-VN').format(order.subtotal)}đ`,

@@ -20,8 +20,9 @@ export default function CartDrawer({
   cartItems,
   onUpdateQty,
   onRemoveItem,
-  appliedPromo,
+  appliedPromos,
   onApplyPromo,
+  onRemovePromo,
   onProceedToCheckout,
   onClearCart,
   onNavigateProducts,
@@ -55,8 +56,18 @@ export default function CartDrawer({
 
   if (!isOpen) return null;
 
-  const { subtotal, discount, shippingFee, grandTotal, promo: activePromo, qualifiesForFreeship } =
-    calculateOrderTotals(cartItems, appliedPromo);
+  const {
+    subtotal,
+    discount,
+    shippingFee,
+    grandTotal,
+    appliedPromos: activePromos,
+    hasFreeShippingPromo,
+    qualifiesForFreeship,
+  } = calculateOrderTotals(cartItems, appliedPromos);
+  const discountPromoCodes = activePromos
+    .filter((promo) => promo.type !== 'freeship')
+    .map((promo) => promo.code);
   const remainingForFreeship = Math.max(
     0,
     STORE_INFO.freeshipThreshold - Math.max(0, subtotal - discount)
@@ -261,9 +272,10 @@ export default function CartDrawer({
           <div className="border-t border-[#E6DACB] bg-white px-5 py-4">
             <div className="mb-4">
               <PromoCodeField
-                appliedPromo={appliedPromo}
+                appliedPromos={appliedPromos}
                 subtotal={subtotal}
                 onApply={onApplyPromo}
+                onRemove={onRemovePromo}
               />
             </div>
 
@@ -273,15 +285,15 @@ export default function CartDrawer({
                 <span>Tạm tính:</span>
                 <span className="font-semibold text-[#231F1B]">{formatVND(subtotal)}</span>
               </div>
-              {activePromo && activePromo.type !== 'freeship' && (
+              {discountPromoCodes.length > 0 && (
                 <div className="flex justify-between text-[#2D5A27]">
-                  <span>Giảm giá voucher ({activePromo.code}):</span>
+                  <span>Giảm giá voucher ({discountPromoCodes.join(', ')}):</span>
                   <span className="font-semibold">-{formatVND(discount)}</span>
                 </div>
               )}
-              {activePromo?.type === 'freeship' && (
+              {hasFreeShippingPromo && (
                 <div className="flex justify-between text-[#2D5A27]">
-                  <span>Ưu đãi vận chuyển ({activePromo.code}):</span>
+                  <span>Ưu đãi vận chuyển (FREESHIP):</span>
                   <span className="font-semibold">Miễn phí</span>
                 </div>
               )}

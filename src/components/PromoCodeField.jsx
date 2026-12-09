@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Tag, X } from 'lucide-react';
-import { findPromoCode, formatVND } from '../data/homipotData';
+import { findPromoCode, formatVND, normalizePromoCodes } from '../data/homipotData';
 
 const SUGGESTED_CODES = ['HOMIPOT10', 'GIAM30K', 'FREESHIP'];
 
-export default function PromoCodeField({ appliedPromo, subtotal, onApply }) {
-  const [promoInput, setPromoInput] = useState(appliedPromo || '');
+export default function PromoCodeField({
+  appliedPromos,
+  subtotal,
+  onApply,
+  onRemove,
+}) {
+  const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
-  const activePromo = findPromoCode(appliedPromo);
+  const activePromos = normalizePromoCodes(appliedPromos).map(findPromoCode);
 
   useEffect(() => {
-    setPromoInput(appliedPromo || '');
     setPromoError('');
-  }, [appliedPromo]);
+  }, [appliedPromos]);
 
   const applyCode = (rawCode) => {
     const code = rawCode.trim().toUpperCase();
@@ -28,6 +32,11 @@ export default function PromoCodeField({ appliedPromo, subtotal, onApply }) {
       return;
     }
 
+    if (activePromos.some((activePromo) => activePromo.code === promo.code)) {
+      setPromoError(`Mã ${promo.code} đã được áp dụng.`);
+      return;
+    }
+
     if (subtotal < promo.minOrder) {
       setPromoError(
         `Mã ${promo.code} áp dụng cho đơn từ ${formatVND(promo.minOrder)}.`
@@ -36,7 +45,7 @@ export default function PromoCodeField({ appliedPromo, subtotal, onApply }) {
     }
 
     onApply(promo.code);
-    setPromoInput(promo.code);
+    setPromoInput('');
     setPromoError('');
   };
 
@@ -83,20 +92,23 @@ export default function PromoCodeField({ appliedPromo, subtotal, onApply }) {
         {SUGGESTED_CODES.map((code) => {
           const promo = findPromoCode(code);
           const isEligible = subtotal >= promo.minOrder;
+          const isApplied = activePromos.some((activePromo) => activePromo.code === code);
           return (
             <button
               key={code}
               type="button"
               onClick={() => applyCode(code)}
               className="cursor-pointer rounded-full border border-[#DFD2C1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#52483F] transition-colors hover:border-[#2D5A27] hover:text-[#2D5A27] disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!isEligible}
+              disabled={!isEligible || isApplied}
               title={
-                isEligible
-                  ? promo.badgeText
-                  : `Đơn tối thiểu ${formatVND(promo.minOrder)}`
+                isApplied
+                  ? 'Mã đã được áp dụng'
+                  : isEligible
+                    ? promo.badgeText
+                    : `Đơn tối thiểu ${formatVND(promo.minOrder)}`
               }
             >
-              {code}
+              {isApplied ? `✓ ${code}` : code}
             </button>
           );
         })}
@@ -108,29 +120,35 @@ export default function PromoCodeField({ appliedPromo, subtotal, onApply }) {
         </p>
       )}
 
-      {activePromo && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CFE0C8] bg-[#EBF3E8] px-3 py-2 text-xs text-[#2D5A27]">
-          <span className="inline-flex items-center gap-1.5 font-semibold">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            {activePromo.code} · {activePromo.badgeText}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              onApply('');
-              setPromoInput('');
-              setPromoError('');
-            }}
-            aria-label="Gỡ mã giảm giá"
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#2D5A27] hover:bg-white"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-          {subtotal < activePromo.minOrder && (
-            <p className="w-full text-red-700">
-              Đơn hàng chưa đủ mức tối thiểu {formatVND(activePromo.minOrder)}.
-            </p>
-          )}
+      {activePromos.length > 0 && (
+        <div className="mt-2 space-y-2">
+          {activePromos.map((promo) => (
+            <div
+              key={promo.code}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CFE0C8] bg-[#EBF3E8] px-3 py-2 text-xs text-[#2D5A27]"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                {promo.code} · {promo.badgeText}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemove(promo.code);
+                  setPromoError('');
+                }}
+                aria-label={`Gỡ mã ${promo.code}`}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#2D5A27] hover:bg-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+              {subtotal < promo.minOrder && (
+                <p className="w-full text-red-700">
+                  Đơn hàng chưa đủ mức tối thiểu {formatVND(promo.minOrder)}.
+                </p>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

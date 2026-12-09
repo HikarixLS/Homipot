@@ -7,7 +7,7 @@ Website cửa hàng HomiPot giới thiệu và bán các mẫu hộp đựng đ�
 - Danh sách sản phẩm với danh mục, xem nhanh, biến thể và giá.
 - SPA nhiều tab (Trang chủ, Sản phẩm, Ưu đãi, Giới thiệu, Liên hệ), đồng bộ tab với URL hash.
 - Giỏ hàng và lịch sử đơn hàng được lưu trên trình duyệt bằng `localStorage`.
-- Tìm kiếm, lọc giá, voucher, thanh tiến trình miễn phí vận chuyển và thanh toán COD/chuyển khoản minh họa.
+- Tìm kiếm, lọc giá, áp dụng đồng thời nhiều voucher, thanh tiến trình miễn phí vận chuyển và thanh toán COD/chuyển khoản minh họa.
 - Biên lai đơn hàng có thể sao chép để gửi cho cửa hàng xác nhận.
 - Mua nhanh, xem ảnh phóng to, thư viện ảnh, đánh giá, chính sách và câu hỏi thường gặp.
 - Giao diện tối ưu cho máy tính và thiết bị di động.
