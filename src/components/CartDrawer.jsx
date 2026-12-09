@@ -11,7 +11,14 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
-import { STORE_INFO, assetUrl, formatVND } from '../data/homipotData';
+import {
+  STORE_INFO,
+  PROMO_CODES,
+  findPromoCode,
+  calculatePromoDiscount,
+  assetUrl,
+  formatVND,
+} from '../data/homipotData';
 import { prefersReducedMotion } from '../utils/motion';
 
 export default function CartDrawer({
@@ -59,10 +66,8 @@ export default function CartDrawer({
   if (!isOpen) return null;
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const discount =
-    appliedPromo === STORE_INFO.promoCode
-      ? Math.round(subtotal * STORE_INFO.promoDiscountRate)
-      : 0;
+  const activePromo = findPromoCode(appliedPromo);
+  const discount = calculatePromoDiscount(appliedPromo, subtotal);
   const afterDiscount = Math.max(0, subtotal - discount);
   const qualifiesFreeship = afterDiscount >= STORE_INFO.freeshipThreshold;
   const shippingFee =
@@ -82,12 +87,23 @@ export default function CartDrawer({
       setPromoError('');
       return;
     }
-    if (code === STORE_INFO.promoCode) {
-      onApplyPromo(code);
-      setPromoError('');
-    } else {
-      setPromoError(`Mã chưa hợp lệ. Thử nhập mã ${STORE_INFO.promoCode} để giảm 10%.`);
+
+    const matched = findPromoCode(code);
+    if (!matched) {
+      const availableCodes = PROMO_CODES.map((p) => p.code).join(', ');
+      setPromoError(`Mã chưa hợp lệ. Bạn có thể thử: ${availableCodes}.`);
+      return;
     }
+
+    if (subtotal < matched.minOrder) {
+      setPromoError(
+        `Mã ${matched.code} áp dụng cho đơn từ ${formatVND(matched.minOrder)}.`
+      );
+      return;
+    }
+
+    onApplyPromo(matched.code);
+    setPromoError('');
   };
 
   return (
@@ -252,7 +268,7 @@ export default function CartDrawer({
                     type="text"
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value)}
-                    placeholder={`Nhập mã giảm 10%: ${STORE_INFO.promoCode}`}
+                    placeholder="Nhập mã giảm giá (VD: HOMI10, CHRISTMAS)"
                     className="w-full rounded-xl border border-[#DFD2C1] bg-[#FAF6F0] py-2 pr-3 pl-9 text-xs font-semibold text-[#231F1B] placeholder:font-normal placeholder:text-[#75685C] focus:border-[#2D5A27] focus:outline-none"
                   />
                 </div>
@@ -264,10 +280,18 @@ export default function CartDrawer({
                 </button>
               </div>
               {promoError && <p className="mt-1.5 text-xs text-[#B45309]">{promoError}</p>}
-              {appliedPromo === STORE_INFO.promoCode && (
+              {activePromo && discount > 0 && (
                 <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#2D5A27]">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Đã áp dụng mã {STORE_INFO.promoCode} (-10%)</span>
+                  <span>
+                    Đã áp dụng mã {activePromo.code} ({activePromo.badgeText})
+                  </span>
+                </p>
+              )}
+              {activePromo && subtotal < activePromo.minOrder && (
+                <p className="mt-1.5 text-xs text-[#B45309]">
+                  Mua thêm {formatVND(activePromo.minOrder - subtotal)} để áp dụng mã{' '}
+                  {activePromo.code}.
                 </p>
               )}
             </form>
@@ -278,9 +302,9 @@ export default function CartDrawer({
                 <span>Tạm tính:</span>
                 <span className="font-semibold text-[#231F1B]">{formatVND(subtotal)}</span>
               </div>
-              {discount > 0 && (
+              {discount > 0 && activePromo && (
                 <div className="flex justify-between text-[#2D5A27]">
-                  <span>Ưu đãi ({STORE_INFO.promoCode}):</span>
+                  <span>Ưu đãi ({activePromo.code}):</span>
                   <span className="font-semibold">-{formatVND(discount)}</span>
                 </div>
               )}
