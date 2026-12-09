@@ -17,6 +17,38 @@ export const STORE_INFO = {
   promoDiscountRate: 0.1,
 };
 
+export const PROMO_CODES = [
+  {
+    code: 'HOMI10',
+    type: 'percent', // 'percent' = giảm theo %, 'fixed' = giảm số tiền cố định
+    value: 0.1,      // 10%
+    minOrder: 0,
+    badgeText: '-10%',
+  },
+  {
+    code: 'CHRISTMAS',
+    type: 'percent', // đổi thành 'fixed' nếu muốn giảm thẳng tiền mặt (vd: 30000)
+    value: 0.15,     // 15% (sửa thành 0.2 nếu muốn giảm 20%)
+    minOrder: 0,     // đặt mức đơn tối thiểu nếu cần (vd: 200000)
+    badgeText: '-15% Giáng Sinh',
+  },
+];
+
+export const findPromoCode = (code) => {
+  if (!code) return null;
+  const normalized = code.trim().toUpperCase();
+  return PROMO_CODES.find((item) => item.code === normalized) || null;
+};
+
+export const calculatePromoDiscount = (code, subtotal) => {
+  const promo = findPromoCode(code);
+  if (!promo || subtotal < promo.minOrder) return 0;
+  if (promo.type === 'percent') {
+    return Math.round(subtotal * promo.value);
+  }
+  return Math.min(subtotal, promo.value);
+};
+
 export const NAV_LINKS = [
   { id: 'san-pham', label: 'Sản phẩm' },
   { id: 'uu-diem', label: 'Ưu điểm' },
