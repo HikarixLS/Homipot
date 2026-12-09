@@ -10,7 +10,13 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from 'lucide-react';
-import { STORE_INFO, assetUrl, formatVND } from '../data/homipotData';
+import {
+  STORE_INFO,
+  findPromoCode,
+  calculatePromoDiscount,
+  assetUrl,
+  formatVND,
+} from '../data/homipotData';
 import { prefersReducedMotion } from '../utils/motion';
 
 export default function CheckoutModal({
@@ -64,10 +70,8 @@ export default function CheckoutModal({
 
   const activeItems = orderResult ? orderResult.items : items;
   const subtotal = activeItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const discount =
-    appliedPromo === STORE_INFO.promoCode
-      ? Math.round(subtotal * STORE_INFO.promoDiscountRate)
-      : 0;
+  const activePromo = findPromoCode(appliedPromo);
+  const discount = calculatePromoDiscount(appliedPromo, subtotal);
   const afterDiscount = Math.max(0, subtotal - discount);
   const shippingFee =
     activeItems.length === 0
@@ -365,9 +369,11 @@ export default function CheckoutModal({
                     <span>Tạm tính:</span>
                     <span className="font-semibold text-[#231F1B]">{formatVND(subtotal)}</span>
                   </div>
-                  {discount > 0 && (
+                  {discount > 0 && activePromo && (
                     <div className="flex justify-between text-[#2D5A27]">
-                      <span>Mã {STORE_INFO.promoCode} (-10%):</span>
+                      <span>
+                        Mã {activePromo.code} ({activePromo.badgeText}):
+                      </span>
                       <span className="font-semibold">-{formatVND(discount)}</span>
                     </div>
                   )}
