@@ -20,19 +20,27 @@ export const STORE_INFO = {
 export const PROMO_CODES = [
   {
     code: 'HOMI10',
-    type: 'percent', // 'percent' = giảm theo %, 'fixed' = giảm số tiền cố định
-    value: 0.1,      // 10%
+    type: 'percent',
+    value: 0.1,      // Giảm 10%
     minOrder: 0,
     badgeText: '-10%',
   },
   {
     code: 'CHRISTMAS',
-    type: 'percent', // đổi thành 'fixed' nếu muốn giảm thẳng tiền mặt (vd: 30000)
-    value: 0.15,     // 15% (sửa thành 0.2 nếu muốn giảm 20%)
-    minOrder: 0,     // đặt mức đơn tối thiểu nếu cần (vd: 200000)
-    badgeText: '-15% Giáng Sinh',
+    type: 'percent',
+    value: 0.3,     // Giảm 30%
+    minOrder: 0,
+    badgeText: '-30% Giáng Sinh',
+  },
+  {
+    code: 'CHUTICH',
+    type: 'percent', // Hoặc đổi thành 'fixed' nếu muốn giảm thẳng tiền mặt (vd: 50000)
+    value: 0.5,      // Giảm 50% (sửa thành 0.5 nếu giảm 50%, hoặc 1 nếu giảm 100%)
+    minOrder: 0,     // Đặt điều kiện đơn tối thiểu nếu muốn (vd: 300000)
+    badgeText: '-50% VIP Chủ Tịch',
   },
 ];
+
 
 export const findPromoCode = (code) => {
   if (!code) return null;
