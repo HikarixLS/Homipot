@@ -86,8 +86,8 @@ export const PRODUCTS = [
     badgeTone: 'leaf',
     rating: 4.9,
     soldCount: 248,
-    originalPrice: 150000,
-    salePrice: 120000,
+    originalPrice: 63000,
+    salePrice: 12000,
     shortDesc:
       'Thiết kế hai khoang vuông vắn tối giản, hoàn thiện màu gỗ sáng thanh lịch, phù hợp mọi bàn làm việc hiện đại.',
     fullDesc:
@@ -114,8 +114,8 @@ export const PRODUCTS = [
     badgeTone: 'terracotta',
     rating: 4.8,
     soldCount: 132,
-    originalPrice: 160000,
-    salePrice: 129000,
+    originalPrice: 121000,
+    salePrice: 68000,
     shortDesc:
       'Bộ ba liền đế gồm ống hoa cao, khe dựng điện thoại công thái học và ống đựng bút thước tam giác độc đáo.',
     fullDesc:
@@ -142,8 +142,8 @@ export const PRODUCTS = [
     badgeTone: 'leaf',
     rating: 5.0,
     soldCount: 315,
-    originalPrice: 159000,
-    salePrice: 139000,
+    originalPrice: 169000,
+    salePrice: 132000,
     shortDesc:
       'Tạo hình chú mèo tai vểnh đáng yêu với chi tiết mắt, râu và chân trước nổi 3D đầy sinh động.',
     fullDesc:
@@ -170,8 +170,8 @@ export const PRODUCTS = [
     badgeTone: 'amber',
     rating: 4.9,
     soldCount: 184,
-    originalPrice: 130000,
-    salePrice: 99000,
+    originalPrice: 94000,
+    salePrice: 27000,
     shortDesc:
       'Thiết kế mô hình nghệ thuật tinh xảo dạng xe chở cây Good Vibes hoặc ngôi nhà nhỏ có đèn lồng ấm áp.',
     fullDesc:
@@ -198,8 +198,8 @@ export const PRODUCTS = [
     badgeTone: 'leaf',
     rating: 4.9,
     soldCount: 276,
-    originalPrice: 149000,
-    salePrice: 129000,
+    originalPrice: 89000,
+    salePrice: 43000,
     shortDesc:
       'Phiên bản cao cấp có ngăn kéo nhỏ đựng kẹp giấy, thẻ nhớ kết hợp ống bút rộng và chậu cây xanh.',
     fullDesc:
@@ -226,8 +226,8 @@ export const PRODUCTS = [
     badgeTone: 'terracotta',
     rating: 4.8,
     soldCount: 410,
-    originalPrice: 195000,
-    salePrice: 149000,
+    originalPrice: 144000,
+    salePrice: 89000,
     shortDesc:
       'Kích thước nhỏ gọn vừa vặn mọi góc bàn hẹp với 4 họa tiết lựa chọn: Trái tim, Mái nhà, Hoa nổi, Nơ ngăn kéo.',
     fullDesc:
@@ -255,8 +255,8 @@ export const PRODUCTS = [
     badgeTone: 'amber',
     rating: 4.9,
     soldCount: 164,
-    originalPrice: 150000,
-    salePrice: 120000,
+    originalPrice: 159000,
+    salePrice: 151000,
     shortDesc:
       'Trọn bộ 2 sản phẩm đồng bộ: 1 chậu mèo cỡ lớn trồng cây + 1 hộp mèo cỡ vừa đựng bút kéo tiện lợi.',
     fullDesc:
@@ -283,8 +283,8 @@ export const PRODUCTS = [
     badgeTone: 'leaf',
     rating: 5.0,
     soldCount: 119,
-    originalPrice: 160000,
-    salePrice: 139000,
+    originalPrice: 169000,
+    salePrice: 118000,
     shortDesc:
       'Gói quà tặng sang trọng gồm Kệ 2 tầng Dream Big và Cốc đôi thắt dây thừng mộc mạc, tiết kiệm 25% so với mua lẻ.',
     fullDesc:
