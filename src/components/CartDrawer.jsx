@@ -33,7 +33,8 @@ export default function CartDrawer({
   useEffect(() => {
     if (!isOpen || !drawerRef.current || prefersReducedMotion()) return undefined;
     const anim = animate(drawerRef.current, {
-      translateX: [40, 0],
+      translateY: [12, 0],
+      scale: [0.97, 1],
       opacity: [0.5, 1],
       duration: 260,
       ease: 'outCubic',
@@ -85,12 +86,12 @@ export default function CartDrawer({
       aria-modal="true"
       aria-label="Giỏ hàng HomiPot"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex justify-end bg-[#1A1613]/75 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1613]/75 p-3 backdrop-blur-xs sm:p-5"
     >
       <div
         ref={drawerRef}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-md flex-col border-l border-[#E6DACB] bg-[#FAF6F0] shadow-2xl"
+        className="flex h-[min(90vh,800px)] max-h-[calc(100vh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#E6DACB] bg-[#FAF6F0] shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E6DACB] bg-white px-5 py-4">
@@ -176,7 +177,7 @@ export default function CartDrawer({
         </div>
 
         {/* Items List */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {cartItems.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EFE6D8] text-[#8C5A3C]">
@@ -269,7 +270,7 @@ export default function CartDrawer({
 
         {/* Promo & Summary Footer */}
         {cartItems.length > 0 && (
-          <div className="border-t border-[#E6DACB] bg-white px-5 py-4">
+          <div className="max-h-[55%] shrink-0 overflow-y-auto border-t border-[#E6DACB] bg-white px-5 py-4">
             <div className="mb-4">
               <PromoCodeField
                 appliedPromos={appliedPromos}
