@@ -1,30 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import {
-  X,
   CheckCircle2,
-  Truck,
-  QrCode,
-  Phone,
+  Copy,
+  CreditCard,
   Mail,
+  MapPin,
+  Phone,
+  QrCode,
   ShieldCheck,
   ShoppingBag,
+  Truck,
+  X,
 } from 'lucide-react';
 import {
   STORE_INFO,
-  findPromoCode,
-  calculatePromoDiscount,
   assetUrl,
   formatVND,
 } from '../data/homipotData';
+import {
+  calculateOrderTotals,
+  createOrderCode,
+  formatOrderForCopy,
+  isValidVietnamesePhone,
+  normalizeVietnamesePhone,
+} from '../utils/checkout';
 import { prefersReducedMotion } from '../utils/motion';
+import PromoCodeField from './PromoCodeField';
+
+const PAYMENT_METHODS = {
+  cod: 'Thanh toán khi nhận hàng (COD)',
+  vietqr: 'Chuyển khoản ngân hàng',
+};
+
+function makeQrUrl(orderCode, amount) {
+  const transferInfo = `HOMIPOT|${orderCode}|${amount}|DEMO`;
+  return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+    transferInfo
+  )}`;
+}
 
 export default function CheckoutModal({
   isOpen,
   onClose,
   items,
   appliedPromo,
+  onApplyPromo,
   onOrderSuccess,
+  orderHistory,
 }) {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -32,21 +55,26 @@ export default function CheckoutModal({
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [errorMsg, setErrorMsg] = useState('');
+  const [copyMessage, setCopyMessage] = useState('');
   const [orderResult, setOrderResult] = useState(null);
+  const [orderCode, setOrderCode] = useState('');
   const cardRef = useRef(null);
+  const orderHistoryRef = useRef(orderHistory);
+  orderHistoryRef.current = orderHistory;
 
   useEffect(() => {
-    if (isOpen) {
-      setOrderResult(null);
-      setErrorMsg('');
-    }
+    if (!isOpen) return;
+    setOrderResult(null);
+    setErrorMsg('');
+    setCopyMessage('');
+    setOrderCode(createOrderCode(orderHistoryRef.current));
   }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !cardRef.current || prefersReducedMotion()) return undefined;
     const anim = animate(cardRef.current, {
       opacity: [0, 1],
-      scale: [0.96, 1],
+      scale: [0.97, 1],
       duration: 240,
       ease: 'outCubic',
     });
@@ -55,13 +83,14 @@ export default function CheckoutModal({
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose();
     };
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
     };
   }, [isOpen, onClose]);
@@ -69,345 +98,421 @@ export default function CheckoutModal({
   if (!isOpen) return null;
 
   const activeItems = orderResult ? orderResult.items : items;
-  const subtotal = activeItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const activePromo = findPromoCode(appliedPromo);
-  const discount = calculatePromoDiscount(appliedPromo, subtotal);
-  const afterDiscount = Math.max(0, subtotal - discount);
-  const shippingFee =
-    activeItems.length === 0
-      ? 0
-      : afterDiscount >= STORE_INFO.freeshipThreshold
-        ? 0
-        : STORE_INFO.standardShippingFee;
-  const grandTotal = afterDiscount + shippingFee;
+  const totals = orderResult
+    ? {
+        subtotal: orderResult.subtotal,
+        discount: orderResult.discount,
+        shippingFee: orderResult.shippingFee,
+        grandTotal: orderResult.total,
+        promo: null,
+      }
+    : calculateOrderTotals(activeItems, appliedPromo);
+  const qrUrl = makeQrUrl(orderCode, totals.grandTotal);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!fullName.trim() || !phone.trim() || !address.trim()) {
-      setErrorMsg('Vui lòng điền đầy đủ Họ tên, Số điện thoại và Địa chỉ nhận hàng.');
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const normalizedPhone = normalizeVietnamesePhone(phone);
+    if (!fullName.trim() || !address.trim()) {
+      setErrorMsg('Vui lòng nhập họ tên và địa chỉ nhận hàng.');
+      return;
+    }
+    if (!isValidVietnamesePhone(normalizedPhone)) {
+      setErrorMsg('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.');
+      return;
+    }
+    if (activeItems.length === 0) {
+      setErrorMsg('Giỏ hàng đang trống. Vui lòng chọn sản phẩm trước khi đặt hàng.');
       return;
     }
 
-    const orderCode = `HP-${Math.floor(100000 + Math.random() * 900000)}`;
-    const snapshot = {
+    const order = {
       orderCode,
+      createdAt: new Date().toISOString(),
       fullName: fullName.trim(),
-      phone: phone.trim(),
+      phone: normalizedPhone,
       address: address.trim(),
       note: note.trim(),
       paymentMethod,
-      items: [...items],
-      total: grandTotal,
+      items: activeItems.map((item) => ({ ...item })),
+      promoCode: appliedPromo || '',
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      shippingFee: totals.shippingFee,
+      total: totals.grandTotal,
     };
 
     setErrorMsg('');
-    setOrderResult(snapshot);
-    onOrderSuccess();
+    setOrderResult(order);
+    onOrderSuccess(order);
+  };
+
+  const handleCopyOrder = async () => {
+    const copyText = formatOrderForCopy(orderResult);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API is not available in this browser.');
+      }
+      await navigator.clipboard.writeText(copyText);
+      setCopyMessage('Đã sao chép thông tin đơn hàng.');
+    } catch (error) {
+      console.error('Unable to copy the order receipt.', error);
+      setCopyMessage('Không thể sao chép tự động. Vui lòng chọn và sao chép nội dung bên dưới.');
+    }
   };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Đặt hàng nhanh HomiPot"
+      aria-label={orderResult ? 'Biên lai đơn hàng HomiPot' : 'Thanh toán đơn hàng HomiPot'}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1613]/80 p-4 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1613]/80 p-3 backdrop-blur-sm sm:p-6"
     >
       <div
         ref={cardRef}
-        onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-[#DFD2C1] bg-[#FAF6F0] shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+        className="relative max-h-[94vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-[#DFD2C1] bg-[#FAF6F0] shadow-2xl"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E6DACB] bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E6DACB] bg-white px-5 py-4 sm:px-7">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="h-5 w-5 text-[#2D5A27]" aria-hidden="true" />
+            {orderResult ? (
+              <CheckCircle2 className="h-5 w-5 text-[#2D5A27]" aria-hidden="true" />
+            ) : (
+              <ShoppingBag className="h-5 w-5 text-[#2D5A27]" aria-hidden="true" />
+            )}
             <h2 className="font-serif text-lg font-bold text-[#231F1B] sm:text-xl">
-              {orderResult ? 'Xác Nhận Đặt Hàng Thành Công' : 'Thông Tin Đặt Hàng Nhanh'}
+              {orderResult ? 'Đặt hàng thành công' : 'Thông tin thanh toán'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng cửa sổ đặt hàng"
+            aria-label="Đóng thanh toán"
             className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#DFD2C1] bg-[#FAF6F0] text-[#231F1B] hover:bg-[#EFE6D8]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Success View */}
         {orderResult ? (
-          <div className="p-6 sm:p-8">
-            <div className="rounded-3xl border border-[#CFE0C8] bg-white p-6 text-center shadow-xs sm:p-8">
-              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EBF3E8] text-[#2D5A27]">
-                <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
-              </span>
+          <div className="p-5 sm:p-8">
+            <div className="mx-auto max-w-3xl">
+              <div className="rounded-3xl border border-[#CFE0C8] bg-white p-5 text-center shadow-xs sm:p-8">
+                <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EBF3E8] text-[#2D5A27]">
+                  <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
+                </span>
+                <p className="mt-4 text-xs font-bold tracking-wider text-[#2D5A27] uppercase">
+                  Mã đơn hàng
+                </p>
+                <h3 className="font-serif text-2xl font-bold text-[#231F1B] sm:text-3xl">
+                  {orderResult.orderCode}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#52483F]">
+                  Cảm ơn {orderResult.fullName}! Shop sẽ liên hệ qua số {orderResult.phone} để
+                  xác nhận đơn hàng.
+                </p>
 
-              <p className="mt-4 text-xs font-bold tracking-wider text-[#2D5A27] uppercase">
-                Mã đơn hàng: {orderResult.orderCode}
-              </p>
-              <h3 className="mt-1 font-serif text-2xl font-bold text-[#231F1B]">
-                Cảm ơn {orderResult.fullName} đã đặt hàng tại HomiPot!
-              </h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-[#52483F]">
-                Đơn hàng của bạn đã được ghi nhận và sẽ được đóng gói giao đến địa chỉ{' '}
-                <strong className="text-[#231F1B]">{orderResult.address}</strong>. Nhân viên
-                HomiPot sẽ liên hệ qua số <strong className="text-[#231F1B]">{orderResult.phone}</strong>{' '}
-                để xác nhận lịch giao hàng.
-              </p>
+                <div className="mt-6 grid gap-5 text-left sm:grid-cols-2">
+                  <div className="rounded-2xl border border-[#E5D8C8] bg-[#FAF6F0] p-4">
+                    <h4 className="font-semibold text-[#231F1B]">Thông tin nhận hàng</h4>
+                    <p className="mt-2 flex gap-2 text-sm text-[#52483F]">
+                      <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#2D5A27]" aria-hidden="true" />
+                      {orderResult.phone}
+                    </p>
+                    <p className="mt-1 flex gap-2 text-sm text-[#52483F]">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#2D5A27]" aria-hidden="true" />
+                      {orderResult.address}
+                    </p>
+                    {orderResult.note && (
+                      <p className="mt-2 text-sm text-[#75685C]">Ghi chú: {orderResult.note}</p>
+                    )}
+                  </div>
+                  <div className="rounded-2xl border border-[#E5D8C8] bg-[#FAF6F0] p-4">
+                    <h4 className="font-semibold text-[#231F1B]">Sản phẩm đã đặt</h4>
+                    <div className="mt-2 space-y-2">
+                      {orderResult.items.map((item) => (
+                        <div key={item.key} className="flex justify-between gap-3 text-sm">
+                          <span className="min-w-0 text-[#52483F]">
+                            {item.name} × {item.quantity}
+                          </span>
+                          <strong className="shrink-0 text-[#231F1B]">
+                            {formatVND(item.unitPrice * item.quantity)}
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
-              <div className="mt-6 rounded-2xl border border-[#E5D8C8] bg-[#FAF6F0] p-4 text-left text-sm">
-                <div className="flex justify-between py-1">
-                  <span className="text-[#52483F]">Phương thức thanh toán:</span>
-                  <span className="font-semibold text-[#231F1B]">
-                    {orderResult.paymentMethod === 'cod'
-                      ? 'Thanh toán khi nhận hàng (COD)'
-                      : 'Chuyển khoản VietQR'}
-                  </span>
+                <div className="mt-4 space-y-2 rounded-2xl bg-[#EBF3E8] p-4 text-sm">
+                  <div className="flex justify-between gap-3 text-[#52483F]">
+                    <span>Tạm tính</span><span>{formatVND(orderResult.subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between gap-3 text-[#2D5A27]">
+                    <span>
+                      {orderResult.promoCode
+                        ? `Giảm giá (${orderResult.promoCode})`
+                        : 'Giảm giá voucher'}
+                    </span>
+                    <span>{orderResult.discount > 0 ? '-' : ''}{formatVND(orderResult.discount)}</span>
+                  </div>
+                  <div className="flex justify-between gap-3 text-[#52483F]">
+                    <span>Phí vận chuyển</span>
+                    <span>{orderResult.shippingFee === 0 ? 'Miễn phí' : formatVND(orderResult.shippingFee)}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-[#CFE0C8] pt-2 font-bold text-[#2D5A27]">
+                    <span>Tổng thanh toán</span><span>{formatVND(orderResult.total)}</span>
+                  </div>
+                  <p className="flex items-center gap-2 pt-1 text-left text-xs text-[#52483F]">
+                    <CreditCard className="h-4 w-4 shrink-0 text-[#2D5A27]" aria-hidden="true" />
+                    {PAYMENT_METHODS[orderResult.paymentMethod]}
+                  </p>
                 </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-[#52483F]">Tổng thanh toán:</span>
-                  <span className="text-base font-bold text-[#2D5A27]">
-                    {formatVND(orderResult.total)}
-                  </span>
-                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyOrder}
+                  className="mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2D5A27] bg-white px-5 py-2.5 text-sm font-semibold text-[#2D5A27] hover:bg-[#EBF3E8]"
+                >
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  Sao chép thông tin đơn hàng
+                </button>
+                {copyMessage && (
+                  <p role="status" className="mt-2 text-xs font-medium text-[#2D5A27]">
+                    {copyMessage}
+                  </p>
+                )}
+                <details className="mt-4 text-left">
+                  <summary className="cursor-pointer text-xs font-semibold text-[#75685C]">
+                    Xem nội dung đơn hàng để sao chép thủ công
+                  </summary>
+                  <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-[#FAF6F0] p-3 text-xs text-[#52483F]">
+                    {formatOrderForCopy(orderResult)}
+                  </pre>
+                </details>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-4 border-t border-[#F0E7DB] pt-5 text-xs text-[#52483F]">
-                <a
-                  href={STORE_INFO.phoneHref}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#2D5A27] hover:underline"
-                >
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-[#52483F]">
+                <a href={STORE_INFO.phoneHref} className="inline-flex items-center gap-1.5 font-semibold text-[#2D5A27] hover:underline">
                   <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Hỗ trợ: {STORE_INFO.phoneDisplay}</span>
+                  {STORE_INFO.phoneDisplay}
                 </a>
-                <a
-                  href={STORE_INFO.emailHref}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#8C5A3C] hover:underline"
-                >
+                <a href={STORE_INFO.emailHref} className="inline-flex items-center gap-1.5 font-semibold text-[#8C5A3C] hover:underline">
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{STORE_INFO.email}</span>
+                  {STORE_INFO.email}
                 </a>
               </div>
-
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-6 inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#2D5A27] px-6 py-3 text-sm font-semibold text-white hover:bg-[#23471E]"
+                className="mt-5 w-full cursor-pointer rounded-xl bg-[#2D5A27] px-5 py-3 text-sm font-semibold text-white hover:bg-[#23471E]"
               >
-                Tiếp tục xem sản phẩm
+                Tiếp tục mua sắm
               </button>
             </div>
           </div>
         ) : (
-          /* Order Form + Summary */
-          <form onSubmit={handleSubmit} className="grid gap-6 p-5 sm:p-6 lg:grid-cols-12">
-            {/* Customer Fields */}
+          <form onSubmit={handleSubmit} className="grid gap-6 p-5 sm:p-7 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               <div>
-                <label
-                  htmlFor="checkout-name"
-                  className="block text-xs font-bold tracking-wide text-[#231F1B] uppercase"
-                >
-                  Họ và tên người nhận *
+                <p className="text-xs font-bold tracking-wide text-[#231F1B] uppercase">
+                  Thông tin người nhận
+                </p>
+                <label htmlFor="checkout-name" className="mt-3 block text-sm font-semibold text-[#231F1B]">
+                  Họ và tên *
                 </label>
                 <input
                   id="checkout-name"
                   type="text"
                   required
+                  autoComplete="name"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(event) => {
+                    setFullName(event.target.value);
+                    setErrorMsg('');
+                  }}
                   placeholder="Ví dụ: Nguyễn Minh Anh"
-                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-2.5 text-sm text-[#231F1B] placeholder:text-[#9A8C7D] focus:border-[#2D5A27] focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-3 text-sm focus:border-[#2D5A27] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label
-                  htmlFor="checkout-phone"
-                  className="block text-xs font-bold tracking-wide text-[#231F1B] uppercase"
-                >
-                  Số điện thoại nhận hàng *
+                <label htmlFor="checkout-phone" className="block text-sm font-semibold text-[#231F1B]">
+                  Số điện thoại *
                 </label>
                 <input
                   id="checkout-phone"
                   type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Ví dụ: 09xx xxx xxx"
-                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-2.5 text-sm text-[#231F1B] placeholder:text-[#9A8C7D] focus:border-[#2D5A27] focus:outline-none"
+                  onChange={(event) => {
+                    setPhone(event.target.value);
+                    setErrorMsg('');
+                  }}
+                  placeholder="10 chữ số, bắt đầu bằng 0"
+                  aria-describedby="checkout-phone-hint"
+                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-3 text-sm focus:border-[#2D5A27] focus:outline-none"
                 />
+                <p id="checkout-phone-hint" className="mt-1 text-xs text-[#75685C]">
+                  Ví dụ: 0912345678
+                </p>
               </div>
 
               <div>
-                <label
-                  htmlFor="checkout-address"
-                  className="block text-xs font-bold tracking-wide text-[#231F1B] uppercase"
-                >
-                  Địa chỉ giao hàng chi tiết *
+                <label htmlFor="checkout-address" className="block text-sm font-semibold text-[#231F1B]">
+                  Địa chỉ nhận hàng chi tiết *
                 </label>
-                <input
+                <textarea
                   id="checkout-address"
-                  type="text"
                   required
+                  autoComplete="street-address"
+                  rows={2}
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(event) => {
+                    setAddress(event.target.value);
+                    setErrorMsg('');
+                  }}
                   placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-2.5 text-sm text-[#231F1B] placeholder:text-[#9A8C7D] focus:border-[#2D5A27] focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-3 text-sm focus:border-[#2D5A27] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label
-                  htmlFor="checkout-note"
-                  className="block text-xs font-bold tracking-wide text-[#231F1B] uppercase"
-                >
+                <label htmlFor="checkout-note" className="block text-sm font-semibold text-[#231F1B]">
                   Ghi chú đơn hàng (tùy chọn)
                 </label>
                 <textarea
                   id="checkout-note"
                   rows={2}
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Ví dụ: Giao giờ hành chính, gói quà tặng kèm thiệp..."
-                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-2 text-sm text-[#231F1B] placeholder:text-[#9A8C7D] focus:border-[#2D5A27] focus:outline-none"
+                  onChange={(event) => setNote(event.target.value)}
+                  placeholder="Ví dụ: Giao giờ hành chính..."
+                  className="mt-1.5 w-full rounded-xl border border-[#DFD2C1] bg-white px-3.5 py-3 text-sm focus:border-[#2D5A27] focus:outline-none"
                 />
               </div>
 
-              {/* Payment Method */}
-              <div>
-                <p className="text-xs font-bold tracking-wide text-[#231F1B] uppercase">
+              <fieldset>
+                <legend className="text-xs font-bold tracking-wide text-[#231F1B] uppercase">
                   Phương thức thanh toán
-                </p>
-                <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                </legend>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('cod')}
                     aria-pressed={paymentMethod === 'cod'}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                    className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border p-3 text-left ${
                       paymentMethod === 'cod'
                         ? 'border-[#2D5A27] bg-[#EBF3E8] ring-1 ring-[#2D5A27]'
                         : 'border-[#DFD2C1] bg-white hover:border-[#8C5A3C]'
                     }`}
                   >
                     <Truck className="h-5 w-5 shrink-0 text-[#2D5A27]" aria-hidden="true" />
-                    <div>
-                      <p className="text-xs font-bold text-[#231F1B]">Thanh toán khi nhận (COD)</p>
-                      <p className="text-[11px] text-[#52483F]">Kiểm tra hàng trước</p>
-                    </div>
+                    <span className="text-xs font-bold text-[#231F1B]">Thanh toán khi nhận (COD)</span>
                   </button>
-
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('vietqr')}
                     aria-pressed={paymentMethod === 'vietqr'}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                    className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border p-3 text-left ${
                       paymentMethod === 'vietqr'
                         ? 'border-[#2D5A27] bg-[#EBF3E8] ring-1 ring-[#2D5A27]'
                         : 'border-[#DFD2C1] bg-white hover:border-[#8C5A3C]'
                     }`}
                   >
                     <QrCode className="h-5 w-5 shrink-0 text-[#8C5A3C]" aria-hidden="true" />
-                    <div>
-                      <p className="text-xs font-bold text-[#231F1B]">Chuyển khoản VietQR</p>
-                      <p className="text-[11px] text-[#52483F]">Xác nhận nhanh 24/7</p>
-                    </div>
+                    <span className="text-xs font-bold text-[#231F1B]">Chuyển khoản ngân hàng</span>
                   </button>
                 </div>
-
                 {paymentMethod === 'vietqr' && (
-                  <div className="mt-2.5 rounded-xl border border-[#DFD2C1] bg-white p-3 text-xs text-[#52483F]">
-                    Chủ TK: <strong className="text-[#231F1B]">HOMIPOT STORE</strong> • Nội dung CK:{' '}
-                    <strong className="text-[#2D5A27]">HOMIPOT + SĐT</strong> (Hỗ trợ:{' '}
-                    {STORE_INFO.phoneDisplay})
+                  <div className="mt-3 grid items-center gap-4 rounded-2xl border border-[#DFD2C1] bg-white p-4 sm:grid-cols-[180px_1fr]">
+                    <img
+                      src={qrUrl}
+                      alt={`Mã QR minh họa cho đơn ${orderCode}`}
+                      className="mx-auto h-[180px] w-[180px] rounded-lg border border-[#E6DACB] bg-white p-1"
+                    />
+                    <div className="text-sm text-[#52483F]">
+                      <p><strong className="text-[#231F1B]">Ngân hàng:</strong> MB Bank (mẫu)</p>
+                      <p className="mt-1"><strong className="text-[#231F1B]">Số tài khoản:</strong> 0000000000 (mẫu)</p>
+                      <p className="mt-1"><strong className="text-[#231F1B]">Chủ tài khoản:</strong> HOMIPOT STORE (mẫu)</p>
+                      <p className="mt-1"><strong className="text-[#231F1B]">Số tiền:</strong> {formatVND(totals.grandTotal)}</p>
+                      <p className="mt-1"><strong className="text-[#231F1B]">Nội dung:</strong> HOMIPOT {orderCode.replace('#HP-', '')}</p>
+                      <p className="mt-2 rounded-lg bg-[#FDF0E6] p-2 text-xs text-[#92400E]">
+                        Thông tin và QR chỉ để minh họa, chưa phải tài khoản nhận tiền thực tế.
+                      </p>
+                    </div>
                   </div>
                 )}
-              </div>
+              </fieldset>
 
               {errorMsg && (
-                <p className="rounded-xl bg-[#FDF0E6] px-3.5 py-2 text-xs font-semibold text-[#B45309]">
+                <p role="alert" className="rounded-xl bg-[#FDF0E6] px-3.5 py-2.5 text-sm font-semibold text-red-700">
                   {errorMsg}
                 </p>
               )}
             </div>
 
-            {/* Order Summary Column */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#DFD2C1] bg-white p-4.5 lg:col-span-5">
-              <div>
-                <h3 className="font-serif text-base font-bold text-[#231F1B]">
-                  Tóm tắt đơn hàng ({activeItems.reduce((acc, i) => acc + i.quantity, 0)} món)
-                </h3>
-
-                <div className="mt-3 max-h-56 space-y-2.5 overflow-y-auto pr-1">
-                  {activeItems.map((item) => (
-                    <div
-                      key={item.key}
-                      className="flex items-center gap-3 rounded-xl border border-[#F0E7DB] bg-[#FAF6F0]/70 p-2.5"
-                    >
-                      <img
-                        src={assetUrl(item.file)}
-                        alt={item.name}
-                        className="h-12 w-14 shrink-0 rounded-lg object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-[#231F1B]">{item.name}</p>
-                        <p className="truncate text-[11px] text-[#75685C]">
-                          {item.variantLabel} × {item.quantity}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-xs font-bold text-[#2D5A27]">
-                        {formatVND(item.unitPrice * item.quantity)}
-                      </span>
+            <div className="h-fit rounded-2xl border border-[#DFD2C1] bg-white p-4 sm:p-5 lg:col-span-5 lg:sticky lg:top-20">
+              <h3 className="font-serif text-lg font-bold text-[#231F1B]">
+                Tóm tắt đơn hàng ({activeItems.reduce((sum, item) => sum + item.quantity, 0)} món)
+              </h3>
+              <div className="mt-3 max-h-52 space-y-2.5 overflow-y-auto pr-1">
+                {activeItems.map((item) => (
+                  <div key={item.key} className="flex items-center gap-3 rounded-xl border border-[#F0E7DB] bg-[#FAF6F0]/70 p-2.5">
+                    <img src={assetUrl(item.file)} alt={item.name} className="h-12 w-14 shrink-0 rounded-lg object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-[#231F1B]">{item.name}</p>
+                      <p className="truncate text-[11px] text-[#75685C]">{item.variantLabel} × {item.quantity}</p>
                     </div>
-                  ))}
+                    <span className="shrink-0 text-xs font-bold text-[#2D5A27]">{formatVND(item.unitPrice * item.quantity)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 border-t border-[#F0E7DB] pt-4">
+                <PromoCodeField
+                  appliedPromo={appliedPromo}
+                  subtotal={totals.subtotal}
+                  onApply={onApplyPromo}
+                />
+              </div>
+
+              <div className="mt-4 space-y-2 border-t border-[#F0E7DB] pt-3 text-sm">
+                <div className="flex justify-between text-[#52483F]">
+                  <span>Tạm tính</span><span>{formatVND(totals.subtotal)}</span>
                 </div>
-
-                <div className="mt-4 space-y-1.5 border-t border-[#F0E7DB] pt-3 text-xs sm:text-sm">
-                  <div className="flex justify-between text-[#52483F]">
-                    <span>Tạm tính:</span>
-                    <span className="font-semibold text-[#231F1B]">{formatVND(subtotal)}</span>
+                <div className="flex justify-between text-[#2D5A27]">
+                  <span>Giảm giá voucher</span>
+                  <span>{totals.discount > 0 ? '-' : ''}{formatVND(totals.discount)}</span>
+                </div>
+                {totals.promo?.type === 'freeship' && (
+                  <div className="flex justify-between text-[#2D5A27]">
+                    <span>Mã FREESHIP</span><span>Đã áp dụng</span>
                   </div>
-                  {discount > 0 && activePromo && (
-                    <div className="flex justify-between text-[#2D5A27]">
-                      <span>
-                        Mã {activePromo.code} ({activePromo.badgeText}):
-                      </span>
-                      <span className="font-semibold">-{formatVND(discount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-[#52483F]">
-                    <span>Phí vận chuyển:</span>
-                    <span className="font-semibold text-[#2D5A27]">
-                      {shippingFee === 0 ? 'Miễn phí' : formatVND(shippingFee)}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between border-t border-[#F0E7DB] pt-2.5">
-                    <span className="font-serif text-sm font-bold text-[#231F1B] sm:text-base">
-                      Tổng thanh toán:
-                    </span>
-                    <span className="text-xl font-bold text-[#2D5A27]">
-                      {formatVND(grandTotal)}
-                    </span>
-                  </div>
+                )}
+                <div className="flex justify-between text-[#52483F]">
+                  <span>Phí vận chuyển</span>
+                  <span className="font-semibold text-[#2D5A27]">
+                    {totals.shippingFee === 0 ? '0đ · Miễn phí' : formatVND(totals.shippingFee)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[#F0E7DB] pt-3 font-bold text-[#2D5A27]">
+                  <span className="font-serif text-base">Tổng thanh toán</span>
+                  <span className="text-xl">{formatVND(totals.grandTotal)}</span>
                 </div>
               </div>
 
-              <div className="mt-5 space-y-3">
-                <button
-                  type="submit"
-                  className="w-full cursor-pointer rounded-xl bg-[#2D5A27] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#23471E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
-                >
-                  Hoàn tất đặt hàng ({formatVND(grandTotal)})
-                </button>
-
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#52483F]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#2D5A27]" aria-hidden="true" />
-                  <span>
-                    Hỗ trợ: {STORE_INFO.phoneDisplay} • {STORE_INFO.email}
-                  </span>
-                </div>
+              <p className="mt-3 break-all text-[11px] text-[#75685C]">Mã đơn dự kiến: {orderCode}</p>
+              <button
+                type="submit"
+                className="mt-4 min-h-12 w-full cursor-pointer rounded-xl bg-[#2D5A27] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#23471E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
+              >
+                Hoàn tất đặt hàng · {formatVND(totals.grandTotal)}
+              </button>
+              <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[#52483F]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#2D5A27]" aria-hidden="true" />
+                <span><Phone className="mr-1 inline h-3 w-3" aria-hidden="true" />{STORE_INFO.phoneDisplay}</span>
               </div>
             </div>
           </form>

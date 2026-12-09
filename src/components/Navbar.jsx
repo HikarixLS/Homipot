@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { Menu, Sprout, X, ShoppingBag, ArrowRight, Phone } from 'lucide-react';
-import { NAV_LINKS, STORE_INFO } from '../data/homipotData';
+import { STORE_INFO } from '../data/homipotData';
+import { APP_TABS } from '../data/navigation';
 
-export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
+export default function Navbar({
+  activeTab,
+  cartCount,
+  cartPulseKey,
+  onOpenCart,
+  onBuyNowClick,
+  onNavigate,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLinkClick = (id) => {
     setMobileOpen(false);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+    onNavigate(id);
   };
 
   return (
@@ -18,7 +23,7 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
       {/* Subtle Top Store Announcement Bar */}
       <div className="border-b border-[#23471E]/20 bg-[#2D5A27] px-4 py-1.5 text-center text-xs font-medium text-[#EBF3E8]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <span>Ưu đãi dưới 500K • Freeship đơn từ 300K • Nhập mã HOMI10 giảm 10%</span>
+          <span>Ưu đãi dưới 200K • Freeship đơn từ 300K • Nhập mã HOMIPOT10 giảm đến 50K</span>
           <a
             href={STORE_INFO.phoneHref}
             className="inline-flex cursor-pointer items-center gap-1 font-semibold text-white underline decoration-white/40 underline-offset-2 hover:text-[#CFE0C8]"
@@ -32,10 +37,10 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         {/* Brand Logo */}
         <a
-          href="#gioi-thieu"
+          href="#home"
           onClick={(e) => {
             e.preventDefault();
-            handleLinkClick('gioi-thieu');
+            handleLinkClick('home');
           }}
           className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-1 py-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
         >
@@ -54,7 +59,7 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
 
         {/* Desktop Nav */}
         <nav aria-label="Điều hướng cửa hàng" className="hidden items-center gap-0.5 lg:flex">
-          {NAV_LINKS.map((item) => (
+          {APP_TABS.map((item) => (
             <a
               key={item.id}
               href={`#${item.id}`}
@@ -62,7 +67,12 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
                 e.preventDefault();
                 handleLinkClick(item.id);
               }}
-              className="cursor-pointer rounded-lg px-2.5 py-2 text-sm font-medium text-[#52483F] transition-colors duration-200 hover:bg-[#EFE6D8] hover:text-[#231F1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
+              aria-current={activeTab === item.id ? 'page' : undefined}
+              className={`cursor-pointer rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] ${
+                activeTab === item.id
+                  ? 'bg-[#EBF3E8] text-[#2D5A27]'
+                  : 'text-[#52483F] hover:bg-[#EFE6D8] hover:text-[#231F1B]'
+              }`}
             >
               {item.label}
             </a>
@@ -77,7 +87,11 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
             aria-label={`Mở giỏ hàng, hiện có ${cartCount} sản phẩm`}
             className="relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#DFD2C1] bg-white px-3 text-sm font-semibold text-[#231F1B] shadow-xs transition-all duration-200 hover:border-[#2D5A27]/50 hover:bg-[#EBF3E8]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
           >
-            <ShoppingBag className="h-4.5 w-4.5 text-[#2D5A27]" aria-hidden="true" />
+            <ShoppingBag
+              key={cartPulseKey}
+              className={`h-4.5 w-4.5 text-[#2D5A27] ${cartPulseKey ? 'animate-bounce' : ''}`}
+              aria-hidden="true"
+            />
             <span className="hidden sm:inline">Giỏ hàng</span>
             <span
               className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
@@ -95,7 +109,7 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
             onClick={onBuyNowClick}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2D5A27] px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#23471E] hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6F0] sm:px-4"
           >
-            <span>Đặt mua ngay</span>
+            <span>{cartCount > 0 ? 'Thanh toán' : 'Mua ngay'}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
 
@@ -122,7 +136,7 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
           className="border-t border-[#E6DACB] bg-[#FAF6F0] px-4 py-3 lg:hidden"
         >
           <div className="grid grid-cols-2 gap-2">
-            {NAV_LINKS.map((item) => (
+            {APP_TABS.map((item) => (
               <a
                 key={item.id}
                 href={`#${item.id}`}
@@ -130,7 +144,12 @@ export default function Navbar({ cartCount, onOpenCart, onBuyNowClick }) {
                   e.preventDefault();
                   handleLinkClick(item.id);
                 }}
-                className="cursor-pointer rounded-xl border border-[#E8DDD0] bg-white px-3.5 py-2.5 text-sm font-medium text-[#231F1B] transition-colors duration-200 hover:border-[#2D5A27]/40 hover:bg-[#EBF3E8] hover:text-[#2D5A27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27]"
+                aria-current={activeTab === item.id ? 'page' : undefined}
+                className={`cursor-pointer rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] ${
+                  activeTab === item.id
+                    ? 'border-[#2D5A27] bg-[#EBF3E8] text-[#2D5A27]'
+                    : 'border-[#E8DDD0] bg-white text-[#231F1B] hover:border-[#2D5A27]/40 hover:bg-[#EBF3E8] hover:text-[#2D5A27]'
+                }`}
               >
                 {item.label}
               </a>

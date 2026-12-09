@@ -10,14 +10,9 @@ import {
 } from 'lucide-react';
 import { CATEGORIES, NAV_LINKS, STORE_INFO } from '../data/homipotData';
 
-export default function Footer() {
+export default function Footer({ onNavigate }) {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleNavClick = (id) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -75,10 +70,10 @@ export default function Footer() {
               {CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
                 <li key={cat.id}>
                   <a
-                    href="#san-pham"
+                    href="#products"
                     onClick={(e) => {
                       e.preventDefault();
-                      handleNavClick('san-pham');
+                      onNavigate('products');
                     }}
                     className="cursor-pointer transition-colors hover:text-white"
                   >
@@ -98,10 +93,10 @@ export default function Footer() {
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.id}
-                  href={`#${link.id}`}
+                  href={`#${link.id === 'san-pham' ? 'products' : link.id === 'gioi-thieu' ? 'home' : 'about'}`}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNavClick(link.id);
+                    onNavigate(link.id === 'san-pham' ? 'products' : link.id === 'gioi-thieu' ? 'home' : 'about');
                   }}
                   className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#EFE6D8] transition-colors duration-200 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CFE0C8]"
                 >

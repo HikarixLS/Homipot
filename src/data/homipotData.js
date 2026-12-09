@@ -12,12 +12,34 @@ export const STORE_INFO = {
   emailHref: 'mailto:homipot@email.com',
   hours: '08:30 – 21:00 (Thứ 2 – Chủ nhật)',
   freeshipThreshold: 300000,
-  standardShippingFee: 25000,
-  promoCode: 'HOMI10',
+  standardShippingFee: 30000,
+  promoCode: 'HOMIPOT10',
   promoDiscountRate: 0.1,
 };
 
 export const PROMO_CODES = [
+  {
+    code: 'HOMIPOT10',
+    type: 'percent',
+    value: 0.1,
+    maxDiscount: 50000,
+    minOrder: 0,
+    badgeText: 'Giảm 10%, tối đa 50.000đ',
+  },
+  {
+    code: 'GIAM30K',
+    type: 'fixed',
+    value: 30000,
+    minOrder: 200000,
+    badgeText: 'Giảm 30.000đ cho đơn từ 200.000đ',
+  },
+  {
+    code: 'FREESHIP',
+    type: 'freeship',
+    value: 0,
+    minOrder: 0,
+    badgeText: 'Miễn phí vận chuyển',
+  },
   {
     code: 'HOMI10',
     type: 'percent',
@@ -50,11 +72,13 @@ export const findPromoCode = (code) => {
 
 export const calculatePromoDiscount = (code, subtotal) => {
   const promo = findPromoCode(code);
-  if (!promo || subtotal < promo.minOrder) return 0;
+  if (!promo || subtotal < promo.minOrder || promo.type === 'freeship') return 0;
   if (promo.type === 'percent') {
-    return Math.round(subtotal * promo.value);
+    const discount = Math.round(subtotal * promo.value);
+    return promo.maxDiscount ? Math.min(discount, promo.maxDiscount) : discount;
   }
-  return Math.min(subtotal, promo.value);
+  if (promo.type === 'fixed') return Math.min(subtotal, promo.value);
+  return 0;
 };
 
 export const NAV_LINKS = [

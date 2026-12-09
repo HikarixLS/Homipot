@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   CATEGORIES,
+  HERO_SHOWCASE_IDS,
   PRODUCTS,
   assetUrl,
   formatVND,
@@ -23,8 +24,17 @@ const BADGE_CLASSES = {
   amber: 'bg-[#92400E] text-white',
 };
 
-export default function ShopSection({ onAddToCart, onBuyNow, onQuickView }) {
+export default function ShopSection({
+  onAddToCart,
+  onBuyNow,
+  onQuickView,
+  mode = 'products',
+  onNavigateProducts,
+}) {
   const [activeCategory, setActiveCategory] = useState('all');
+  const [search, setSearch] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [selectedVariants, setSelectedVariants] = useState(() => {
     const initial = {};
     PRODUCTS.forEach((p) => {
@@ -37,10 +47,27 @@ export default function ShopSection({ onAddToCart, onBuyNow, onQuickView }) {
   const gridRef = useRef(null);
   const hasFilteredRef = useRef(false);
 
-  const filteredProducts =
-    activeCategory === 'all'
-      ? PRODUCTS
-      : PRODUCTS.filter((p) => p.category === activeCategory);
+  const modeProducts =
+    mode === 'featured'
+      ? PRODUCTS.filter((product) => HERO_SHOWCASE_IDS.includes(product.id))
+      : mode === 'combos'
+        ? PRODUCTS.filter((product) => product.category === 'combo')
+        : PRODUCTS;
+  const filteredProducts = modeProducts.filter((product) => {
+    if (mode === 'products' && activeCategory !== 'all' && product.category !== activeCategory) {
+      return false;
+    }
+    if (mode === 'products' && !product.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))) {
+      return false;
+    }
+    const activeVariantId = selectedVariants[product.id] || product.variants[0].id;
+    const activeVariant =
+      product.variants.find((variant) => variant.id === activeVariantId) || product.variants[0];
+    const price = product.salePrice + activeVariant.priceOffset;
+    if (minPrice !== '' && price < Number(minPrice)) return false;
+    if (maxPrice !== '' && price > Number(maxPrice)) return false;
+    return true;
+  });
 
   // Smooth card re-entry animation when switching category filter
   useEffect(() => {
@@ -87,7 +114,7 @@ export default function ShopSection({ onAddToCart, onBuyNow, onQuickView }) {
   return (
     <section
       ref={sectionRef}
-      id="san-pham"
+      id={mode === 'featured' ? 'san-pham-noi-bat' : mode === 'combos' ? 'combo-goi-y' : 'san-pham'}
       className="bg-[#FAF6F0] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -102,23 +129,29 @@ export default function ShopSection({ onAddToCart, onBuyNow, onQuickView }) {
               <span>Gian hàng chính thức HomiPot</span>
             </span>
             <h2 className="mt-3 font-serif text-2xl font-bold text-[#231F1B] sm:text-3xl lg:text-4xl">
-              Chọn Kiểu Dáng & Bảng Giá Ưu Đãi
+              {mode === 'featured'
+                ? 'Sản Phẩm Nổi Bật'
+                : mode === 'combos'
+                  ? 'Combo Quà Tặng HomiPot'
+                  : 'Chọn Kiểu Dáng & Bảng Giá Ưu Đãi'}
             </h2>
             <p className="mt-3 text-base text-[#52483F] sm:text-lg">
-              Đa dạng dòng sản phẩm hoàn thiện sẵn sàng sử dụng, mức giá ưu đãi chỉ từ{' '}
-              <strong className="font-bold text-[#2D5A27]">149.000đ – 489.000đ</strong>. Chọn
-              kiểu dáng & phiên bản phù hợp nhất với góc bàn của bạn.
+              {mode === 'featured'
+                ? 'Khám phá những mẫu được yêu thích, chọn phiên bản phù hợp và thêm vào giỏ hàng chỉ với một chạm.'
+                : mode === 'combos'
+                  ? 'Các gói quà tặng và combo có sẵn từ bộ sưu tập sản phẩm HomiPot.'
+                  : 'Tìm kiếm theo tên, lọc danh mục và khoảng giá để chọn mẫu phù hợp với góc bàn của bạn.'}
             </p>
           </div>
 
           <div className="inline-flex items-center gap-2 self-start rounded-2xl border border-[#F0D9BE] bg-[#FDF6ED] px-4 py-2.5 text-xs font-semibold text-[#92400E] lg:self-auto">
             <Tag className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Tất cả mẫu đều dưới 500.000đ • Nhập HOMI10 giảm thêm 10%</span>
+            <span>{mode === 'combos' ? 'Gợi ý quà tặng • Nhập HOMIPOT10 giảm đến 50.000đ' : 'Mã HOMIPOT10 giảm 10% tối đa 50.000đ'}</span>
           </div>
         </div>
 
         {/* Category Filter Tabs */}
-        <div
+        {mode === 'products' && <div
           role="tablist"
           aria-label="Lọc theo dòng sản phẩm HomiPot"
           data-reveal
@@ -157,7 +190,44 @@ export default function ShopSection({ onAddToCart, onBuyNow, onQuickView }) {
               </button>
             );
           })}
-        </div>
+        </div>}
+
+        {mode === 'products' && (
+          <div className="mt-5 grid gap-3 rounded-2xl border border-[#E5D8C8] bg-white p-4 sm:grid-cols-[minmax(0,1fr)_180px_180px]">
+            <label className="text-xs font-semibold text-[#52483F]">
+              Tìm theo tên sản phẩm
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Ví dụ: Zen Cube"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-[#DFD2C1] bg-[#FAF6F0] px-3 text-sm font-normal text-[#231F1B] focus:border-[#2D5A27] focus:outline-none"
+              />
+            </label>
+            <label className="text-xs font-semibold text-[#52483F]">
+              Giá từ (đ)
+              <input
+                type="number"
+                min="0"
+                value={minPrice}
+                onChange={(event) => setMinPrice(event.target.value)}
+                placeholder="Không giới hạn"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-[#DFD2C1] bg-[#FAF6F0] px-3 text-sm font-normal text-[#231F1B] focus:border-[#2D5A27] focus:outline-none"
+              />
+            </label>
+            <label className="text-xs font-semibold text-[#52483F]">
+              Giá đến (đ)
+              <input
+                type="number"
+                min="0"
+                value={maxPrice}
+                onChange={(event) => setMaxPrice(event.target.value)}
+                placeholder="Không giới hạn"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-[#DFD2C1] bg-[#FAF6F0] px-3 text-sm font-normal text-[#231F1B] focus:border-[#2D5A27] focus:outline-none"
+              />
+            </label>
+          </div>
+        )}
 
         {/* Product Grid */}
         <div
@@ -269,6 +339,22 @@ export default function ShopSection({ onAddToCart, onBuyNow, onQuickView }) {
                           );
                         })}
                       </div>
+                      {filteredProducts.length === 0 && (
+                        <p className="mt-8 rounded-2xl border border-[#DFD2C1] bg-white p-8 text-center text-[#52483F]">
+                          Không tìm thấy sản phẩm phù hợp. Hãy thử từ khóa hoặc khoảng giá khác.
+                        </p>
+                      )}
+                      {mode === 'featured' && (
+                        <div className="mt-8 text-center">
+                          <button
+                            type="button"
+                            onClick={onNavigateProducts}
+                            className="cursor-pointer rounded-xl border border-[#2D5A27] bg-white px-5 py-3 text-sm font-semibold text-[#2D5A27] hover:bg-[#EBF3E8]"
+                          >
+                            Xem toàn bộ sản phẩm
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

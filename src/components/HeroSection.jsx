@@ -21,13 +21,18 @@ import {
 } from '../data/homipotData';
 import { prefersReducedMotion } from '../utils/motion';
 
-export default function HeroSection({ onOpenLightbox, onBuyProduct }) {
+export default function HeroSection({ onOpenLightbox, onBuyProduct, onNavigateProducts }) {
   const showcaseProducts = HERO_SHOWCASE_IDS.map((id) =>
     PRODUCTS.find((p) => p.id === id)
   ).filter(Boolean);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const currentProduct = showcaseProducts[activeIndex];
+  const allVariantPrices = PRODUCTS.flatMap((product) =>
+    product.variants.map((variant) => product.salePrice + variant.priceOffset)
+  );
+  const minPrice = Math.min(...allVariantPrices);
+  const maxPrice = Math.max(...allVariantPrices);
   const discountPercent = Math.round(
     ((currentProduct.originalPrice - currentProduct.salePrice) /
       currentProduct.originalPrice) *
@@ -112,11 +117,6 @@ export default function HeroSection({ onOpenLightbox, onBuyProduct }) {
     setActiveIndex((prev) => (prev === showcaseProducts.length - 1 ? 0 : prev + 1));
   };
 
-  const scrollToShop = () => {
-    const el = document.getElementById('san-pham');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
     <section
       ref={heroRef}
@@ -140,7 +140,7 @@ export default function HeroSection({ onOpenLightbox, onBuyProduct }) {
             className="inline-flex items-center gap-2 rounded-full border border-[#CFE0C8] bg-[#EBF3E8] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[#2D5A27] sm:text-sm"
           >
             <Tag className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Đồng giá ưu đãi dưới 500K • Freeship cho đơn từ 300K • Đổi trả 1-1</span>
+            <span>Giá ưu đãi từ {formatVND(minPrice)} • Freeship từ 300K • Đổi trả 1-1</span>
           </div>
 
           <h1
@@ -163,17 +163,17 @@ export default function HeroSection({ onOpenLightbox, onBuyProduct }) {
             className="mt-5 text-base leading-relaxed text-[#52483F] sm:text-lg"
           >
             Sản phẩm hoàn thiện cao cấp sẵn sàng sử dụng ngay: vừa sắp xếp bút viết, thước, phụ
-            kiện gọn gàng, vừa mang sắc xanh dịu mắt đến bàn học, bàn làm việc và phòng ngủ. Chỉ
-            từ <strong className="font-bold text-[#2D5A27]">149.000đ</strong> đến{' '}
-            <strong className="font-bold text-[#2D5A27]">489.000đ</strong> cho cả phiên bản đơn
-            và combo quà tặng.
+            kiện gọn gàng, vừa mang sắc xanh dịu mắt đến bàn học, bàn làm việc và phòng ngủ. Các
+            mẫu có giá từ{' '}
+            <strong className="font-bold text-[#2D5A27]">{formatVND(minPrice)}</strong> đến{' '}
+            <strong className="font-bold text-[#2D5A27]">{formatVND(maxPrice)}</strong>.
           </p>
 
           {/* 2 Primary Conversion CTAs */}
           <div data-hero-stagger className="mt-7 flex flex-wrap items-center gap-3.5">
             <button
               type="button"
-              onClick={scrollToShop}
+              onClick={onNavigateProducts}
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#2D5A27] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#23471E] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6F0] sm:text-base"
             >
               <span>Khám phá các mẫu</span>
@@ -182,7 +182,7 @@ export default function HeroSection({ onOpenLightbox, onBuyProduct }) {
 
             <button
               type="button"
-              onClick={scrollToShop}
+              onClick={onNavigateProducts}
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4C3AE] bg-white px-5 py-3 text-sm font-semibold text-[#231F1B] shadow-xs transition-all duration-200 hover:border-[#8C5A3C] hover:bg-[#F3ECE1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A27] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6F0] sm:text-base"
             >
               <span>Xem bảng giá ưu đãi</span>
